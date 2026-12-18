@@ -1,0 +1,88 @@
+"""Transport-independent message handling and optimistic room updates."""
+
+import json
+import secrets
+import time
+
+from . import game
+from .director import local_case
+from .game import GameError, require
+
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+class Conflict(Exception):
+    pass
+
+
+def handle(store, connection, raw, make_case=local_case):
+    """Return a per-connection outbox after one atomic commit."""
+    try:
+        return _handle(store, connection, raw, make_case)
+    except (ValueError, UnicodeError):
+        message = "Could not read that move."
+    except GameError as error:
+        message = str(error)
+    return {connection: {"error": message}}
+
+
+def _handle(store, connection, raw, make_case):
+    require(isinstance(raw, str) and len(raw) < 2048, "Move too large.")
+    msg = json.loads(raw)
+    require(isinstance(msg, dict) and isinstance(msg.get("action"), str), "Missing move.")
+    action = msg["action"]
+    creating = action in ("create", "demo")
+    token = None
+    generated = {}
+
+    def cached_case(size):
+        # A concurrent heartbeat shouldn't trigger another model call.
+        if size not in generated:
+            generated[size] = make_case(size)
+        return generated[size]
+
+    for _ in range(12):
+        if creating:
+            code = "".join(secrets.choice(ALPHABET) for _ in range(6))
+            room = game.create(code, action == "demo")
+        else:
+            code = game.clean(msg.get("code", ""), 6).upper()
+            require(len(code) == 6 and all(c in ALPHABET for c in code), "Enter the six-character code.")
+            room = store.get(code)
+            require(room and room["expires"] > time.time(), "Room not found or expired.")
+        former = [p["connection"] for p in room["players"] if p.get("connection")]
+        if creating or action == "join":
+            if action == "demo":
+                msg.update(name="You", city="Delhi")
+            me, token = game.join(room, msg, connection)
+            if action == "demo":
+                game.start(room, cached_case)
+        else:
+            me = game.authenticate(room, msg, connection)
+            game.apply(room, me, msg, cached_case)
+        if not room["players"]:
+            room["expires"] = 0
+        previous = room["version"]
+        room["version"] += 1
+        try:
+            store.save(room, previous)
+            break
+        except Conflict:
+            time.sleep(secrets.randbelow(35) / 1000)
+    else:
+        raise GameError("The table is busy. Try again.")
+
+    outbox = {}
+    for i in game.humans(room):
+        cid = room["players"][i]["connection"]
+        if action == "ping" and cid != connection:
+            continue
+        outbox[cid] = {"state": game.view(room, i)}
+    if action != "ping":
+        for old in set(former) - set(outbox):
+            outbox[old] = {"closed": True, "code": code}
+    if token:
+        outbox[connection]["token"] = token
+    if connection in outbox:
+        outbox[connection]["ack"] = action
+    return outbox

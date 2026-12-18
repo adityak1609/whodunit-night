@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#061524">
+  <title>Whodunit Night · The Frostfall Hotel</title>
+  <link rel="icon" href="/emblem.svg">
+  <link rel="preload" as="image" href="/frostfall.png">
+  <link rel="stylesheet" href="/night.css">
+  <script src="/config.js" defer></script>
+  <script src="/night.js" defer></script>
+</head>
+<body>
+  <div class="landscape"></div>
+  <canvas aria-hidden="true" id="snow"></canvas>
+  <header>
+    <button class="brand" data-action="home"><img src="/emblem.svg" width="44" height="44" alt="">Whodunit Night</button>
+    <nav id="nav" aria-label="Game menu"></nav>
+  </header>
+  <main id="main"></main>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <div id="toast" role="status"></div>
+  <noscript>Please enable JavaScript to join the game.</noscript>
+</body>
+</html>

@@ -1,0 +1,258 @@
+@font-face{font-family:Playfair;src:url(/playfair-display-latin-wght-normal.woff2);font-weight:400 900;font-display:swap}
+@font-face{font-family:Playfair;src:url(/playfair-display-latin-wght-italic.woff2);font-style:italic;font-weight:400 900;font-display:swap}
+@font-face{font-family:DM;src:url(/dm-sans-latin-wght-normal.woff2);font-weight:100 1000;font-display:swap}
+:root {
+  color-scheme:dark;
+  --gold:#f4cb81;
+  --cream:#fff5de;
+  --muted:#afc0cf;
+  --ink:#061423;
+  --paper:#ffedc9;
+  --line:rgba(217,226,240,.17);
+  --serif:Playfair, Georgia, serif;
+  --pad:clamp(32px,5.25vw,110px);
+}
+* {box-sizing:border-box}
+body {margin:0; background:var(--ink);color:var(--cream);font:16px/1.52 DM,Arial,sans-serif;min-height:100svh}
+button, input {font:inherit; color:inherit}
+button {display:inline-flex;align-items:center;justify-content:center;gap:9px;background:none;border:0;padding:0;cursor:pointer;transition:color .16s,background .16s,box-shadow .16s,transform .16s}
+button:disabled {cursor:default}
+button:focus-visible, input:focus-visible {outline:3px solid var(--gold);outline-offset:4px}
+button:hover:not(:disabled) {color:var(--gold)}
+button:active:not(:disabled) {transform:translateY(1px)}
+body[aria-busy] button {cursor:progress}
+h1,h2,h3,p,ol,ul,blockquote {margin:0}
+h1,h2,h3 {font-family:var(--serif);font-weight:600;line-height:1.1;letter-spacing:-.03em}
+h2 {font-size:clamp(36px,3.2vw,54px)}
+h3 {font-size:27px}
+p {color:#d0dce6}
+small {display:block;color:var(--muted);font-size:14px}
+.icon {width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.landscape, #snow {position:fixed;inset:0;pointer-events:none;z-index:-1}
+.landscape {background:linear-gradient(90deg,#0311226b,transparent 63%),url(/frostfall.png) 67% 50% / cover no-repeat}
+header {display:flex;align-items:center;justify-content:space-between;padding:28px var(--pad);gap:20px}
+.brand {font:600 23px/1.2 var(--serif);letter-spacing:-.035em;gap:10px}
+.brand img {width:42px;height:auto}
+nav, .actions, .meta, .row, .control, .stage, .traces {display:flex;align-items:center}
+nav {gap:25px;font-size:15px;font-weight:550}
+nav button {min-height:42px;text-shadow:0 1px 8px #031122}
+nav .icon {width:19px;height:19px}
+nav .divider {height:19px;width:1px;background:#f9e0ab60}
+.sound {min-width:102px;justify-content:start}
+.home {display:flex;flex-direction:column}
+.home header {background:linear-gradient(#02101ec7,#02101e80 55%,transparent)}
+.home main {display:flex;flex:1;align-items:flex-start;flex-direction:column;padding:0 0 0 clamp(48px,8.65vw,180px)}
+.hero {margin:auto 0;padding:38px 0 55px}
+.kicker {color:var(--gold);font-size:12px;font-weight:740;letter-spacing:.185em;line-height:1.5;text-transform:uppercase;display:flex;align-items:center;gap:9px}
+.flourish {gap:15px}
+.flourish:before,.flourish:after {content:"";height:1px;width:42px;background:linear-gradient(90deg,transparent,var(--gold))}
+.flourish:after {transform:rotate(180deg)}
+h1 {font-size:clamp(88px,min(8.85vw,14.3vh),158px);letter-spacing:-.059em;line-height:.97;margin:22px 0 35px -.042em;text-shadow:0 4px 14px #02102060}
+h1 em {color:var(--gold);font-weight:530;letter-spacing:-.025em}
+.spark {display:inline-block;width:.75em;height:.65em;position:relative;color:var(--gold);margin-left:.22em}
+.spark .icon {position:absolute;width:.32em;height:.32em;left:0;bottom:.12em}
+.spark .icon:nth-child(2) {left:.34em;bottom:.43em;width:.16em;height:.16em}
+.spark .icon:nth-child(3) {left:.39em;bottom:.03em;width:.1em;height:.1em}
+.hero p {font-size:clamp(17px,1.37vw,23px);line-height:1.55;color:#e2e8ed;letter-spacing:-.01em;text-shadow:0 2px 6px #021020}
+.actions {gap:14px;margin-top:31px}
+.btn {font-weight:700;font-size:16px;border-radius:9px;min-height:51px;padding:12px 24px;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;border:1px solid transparent}
+.hero .btn {font-size:17px;padding:16px 30px;min-height:57px;min-width:183px}
+.primary {background:linear-gradient(115deg,#ffdc92,#edb968);color:#101a26;border-color:#ffe0a8ab;box-shadow:0 4px 24px #ffc47919}
+.primary:hover:not(:disabled) {background:#ffe2a4;color:#111d2c;box-shadow:0 4px 24px #ffc47942}
+.secondary {background:#091c30c9;border-color:#eed3a5a8;color:var(--cream)}
+.secondary:hover:not(:disabled) {background:#173047;border-color:var(--gold)}
+.btn:disabled {opacity:.48;box-shadow:none}
+.demo {margin-top:25px;font-weight:580;color:var(--gold);font-size:16px;gap:10px;min-height:36px}
+.demo:hover {text-decoration:underline;text-underline-offset:5px}
+.meta {padding-bottom:clamp(28px,5.5vh,68px);gap:20px;color:#d7e2ea;font-size:14px;font-weight:500}
+.meta span {display:flex;align-items:center;gap:9px}
+.meta .icon {color:var(--gold)}
+.meta b {width:3px;height:3px;background:var(--gold);transform:rotate(45deg)}
+dialog {position:fixed;color:inherit;background:linear-gradient(150deg,#112941,#081728 70%);padding:39px 36px 34px;width:min(455px,92vw);max-height:89svh;border:1px solid #efc68266;border-radius:18px;box-shadow:0 30px 130px #02080fcc;scrollbar-width:thin}
+dialog::backdrop {background:#020b18ae;backdrop-filter:blur(6px)}
+dialog .close {position:absolute;right:15px;top:15px;width:36px;height:36px;border-radius:50%;background:#ffffff0c}
+dialog h2 {font-size:36px;margin:12px 0 14px}
+dialog p+p, dialog p+.btn {margin-top:18px}
+form, label {display:grid;gap:8px}
+label {font-size:14px;font-weight:650}
+label small {display:inline;font-weight:400;margin-left:4px;font-size:12px}
+label:has(small) {display:block}
+label:has(small) input {margin-top:8px}
+form {gap:19px;margin-top:23px}
+input {font-size:16px;background:#0313249c;border:1px solid #8299b080;min-height:48px;border-radius:8px;padding:12px 15px;width:100%;font-weight:450}
+input[name=code] {text-transform:uppercase;letter-spacing:.18em;color:var(--gold)}
+input::placeholder {color:#99a9bb;text-transform:none;letter-spacing:normal}
+.wide {width:100%}
+form button {margin-top:6px}
+#error:not(:empty) {color:#ffc3ba;font-size:14px;margin-top:14px}
+.instructions {padding:10px 0 6px 20px}
+.instructions li {padding-left:6px;margin-bottom:16px;color:#ccdae6;font-size:15px}
+.instructions li::marker {color:var(--gold);font-weight:700}
+.instructions strong {color:var(--cream)}
+#toast {position:fixed;bottom:24px;left:50%;transform:translate(-50%,15px);padding:13px 22px;background:#132b43;border:1px solid #edbd735c;border-radius:10px;box-shadow:0 10px 50px #010919ac;opacity:0;transition:.2s;pointer-events:none;z-index:5;max-width:92%;width:max-content;text-align:center}
+#toast.visible {transform:translate(-50%,0);opacity:1}
+.game .landscape {background-image:linear-gradient(180deg,#041322a8,#041323f7 85%),url(/frostfall.png)}
+.game #snow {opacity:.3}
+.game header {padding-top:18px;padding-bottom:18px;border-bottom:1px solid var(--line);background:#061524b0}
+.game main {max-width:1150px;margin:auto;padding:22px 30px 80px}
+.lobby-grid, .case-grid {display:grid;grid-template-columns:1.56fr 1fr;align-items:start;gap:24px}
+.lobby-grid {grid-template-columns:1.1fr 1fr;margin-top:clamp(20px,9vh,115px)}
+.panel,.dossier {padding:clamp(22px,2.55vw,34px);background:linear-gradient(115deg,#10263bee,#091a2df5);border:1px solid #bfd7f036;border-radius:16px;box-shadow:0 15px 40px #010b1525}
+.panel h2 {margin:13px 0 18px}
+.invite {text-align:center;padding:48px 36px 34px}
+.invite p {max-width:360px;margin:0 auto}
+.invite .flourish,.result .flourish,.voting .flourish {justify-content:center}
+.room-code {font-size:clamp(36px,4.5vw,64px);letter-spacing:.15em;color:var(--gold);font-weight:650;padding:25px 0 12px}
+.start {border-top:1px solid var(--line);margin-top:33px;padding-top:22px}
+.start small {margin-top:13px}
+.row,.control {justify-content:space-between;gap:14px}
+.number {color:var(--gold);font-size:18px}
+.list {list-style:none;padding:0;margin-top:15px}
+.list li {display:flex;align-items:center;border-top:1px solid var(--line);padding:11px 0;gap:12px;overflow-wrap:anywhere}
+.list li>div {line-height:1.35}
+.initial {background:#24394d;color:var(--gold);border-radius:50%;width:39px;height:39px;display:grid;place-items:center;flex:none;font:600 19px var(--serif)}
+.status {margin-left:auto;white-space:nowrap;font-size:13px}
+.link,.simulate {color:var(--gold);font-size:14px;font-weight:600;white-space:nowrap;min-height:32px}
+.link:hover {text-decoration:underline;text-underline-offset:4px}
+.leave {display:flex;margin:16px auto 0}
+.stage {gap:22px;margin:0 0 16px;color:#d4e2ed;font-size:14px;flex-wrap:wrap}
+.stage span {display:inline-flex;align-items:center;gap:8px}
+.stage .icon {color:var(--gold);width:16px}
+.simulate {margin-left:auto;padding:6px 13px;border:1px solid #f4cb8188;border-radius:8px;background:#071726c4}
+.notice,.shared {display:flex;align-items:center;gap:10px;font-weight:550}
+.notice {color:#c4efe0;padding:12px 18px;margin-bottom:16px;background:#153739e8;border:1px solid #81d4b545;border-radius:10px;font-size:14px}
+.story {grid-area:1/1}
+.dossier {grid-area:1/2/3;position:sticky;top:25px;background:linear-gradient(120deg,#fff3d9,#efdbb2);color:#172438;box-shadow:inset 0 0 0 6px #f7eacb,inset 0 0 0 7px #aa7c3e61,0 16px 54px #06111c55}
+.dossier .kicker,.dossier .link {color:#81532d}
+.dossier .link:hover {color:#6b2b11}
+.dossier h3 {font-size:37px;margin:16px 0 6px}
+.occupation {color:#47525a}
+.dossier hr {border:0;border-top:1px solid #aa7c3e69;margin:18px 0 23px}
+.dossier p {color:#172438;line-height:1.48;font-size:18px;margin:9px 0 18px}
+.dossier p.secret {font-size:16px;font-style:italic}
+.clue+.clue {margin-top:23px}
+.dossier small {margin-top:12px;font-size:13px;color:#4f5051}
+.ink {background:#0e2439;color:var(--cream)}
+.ink:hover:not(:disabled) {background:#183859}
+.story p,.board p {line-height:1.55}
+blockquote {font:500 clamp(19px,1.5vw,23px)/1.45 var(--serif);border-left:2px solid var(--gold);padding-left:18px;margin:24px 0;color:var(--cream)}
+.prompt {font-size:15px}
+.prompt strong {color:var(--gold);font-weight:600}
+.control {margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+.control small {font-size:13px;overflow-wrap:anywhere;margin-top:3px}
+.board {grid-column:1;text-align:left;min-width:0}
+.board p {margin:12px 0 20px;font-size:14px;color:var(--muted)}
+table {border-collapse:collapse;width:100%;text-align:left;font-size:15px}
+th,td {padding:12px 7px}
+th,.traces small {text-transform:uppercase;letter-spacing:.09em;font-weight:630;color:var(--muted);font-size:12px}
+td {border-top:1px solid var(--line)}
+td .icon {width:15px;height:15px}
+.target {background:#f6c67510;color:var(--gold);font-weight:700}
+.person {display:block;text-align:left;line-height:1.3}
+.person small {font-size:12px;margin-top:3px}
+tr[data-action] {cursor:pointer}
+tr[data-action]:hover {background:#ffffff07}
+.crossed td,.crossed button {color:#91a4b6;text-decoration:line-through}
+.chosen,.chosen[data-action]:hover,.guilty {color:var(--gold);background:#f4cb811c}
+.voting,.result {max-width:730px;margin:22px auto 0;text-align:center}
+.voting h2,.result h2 {font-size:clamp(48px,5vw,78px);margin:12px 0 26px}
+.voting .control {position:sticky;bottom:10px;background:#132a40;padding:16px 24px;text-align:left;border:1px solid #f4cb8170;border-radius:14px;box-shadow:0 10px 35px #0007}
+.result>p {font-size:21px}
+.traces {margin:30px auto;justify-content:center;font-size:24px;color:var(--gold);gap:clamp(30px,5vw,62px)}
+.traces small {margin-bottom:5px}
+.result .panel:not(.board) p {margin-top:12px}
+.result blockquote {border:none;padding:0}
+.result>.btn {margin:28px 0}
+.result .board {margin-top:18px}
+
+@media(max-width:1040px){
+  .case-grid {grid-template-columns:1.3fr 1fr;gap:16px}
+  .lobby-grid {gap:16px}
+  .dossier {grid-area:1/2;position:static}
+  .board {grid-column:1/-1}
+  .hero {padding-top:18px}
+  .hero .btn {min-width:auto;padding:15px 22px}
+  .home main {padding-left:6vw}
+  .landscape {background-position:60% center}
+  .home .landscape {background-image:linear-gradient(90deg,#061423cf,transparent 83%),url(/frostfall.png)}
+  .game main {padding:20px 22px 60px}
+  nav {gap:18px}
+  .game nav span {display:none}
+  .game nav .sound {min-width:auto}
+  .game nav .divider {display:none}
+  .control {flex-wrap:wrap}
+}
+@media(max-width:760px){
+  :root {--pad:5vw}
+  header {padding:17px var(--pad);gap:8px}
+  .brand {font-size:19px;gap:6px;white-space:nowrap}
+  .brand img {width:34px}
+  nav {font-size:14px;gap:16px}
+  .sound,.game .sound {min-width:28px}
+  .sound span,nav .divider {display:none}
+  .home main {text-align:center;align-items:center;padding:0 var(--pad)}
+  .home .landscape {position:absolute;height:100svh;width:100%;background-image:linear-gradient(180deg,#041120ab,transparent 15%,transparent 29%,#051423df 39%,#061423 54%),url(/frostfall.png);background-size:100% 100%,auto max(55svh,68vw);background-position:center top,84% top}
+  .home header {background:linear-gradient(#041324cc,#04132455 55%,transparent)}
+  .hero {margin:max(28svh,24vw) 0 auto;padding:18px 0 28px;width:100%}
+  .kicker {font-size:11px;letter-spacing:.14em}
+  .hero .flourish {justify-content:center;text-shadow:0 2px 6px #000}
+  h1 {font-size:clamp(62px,min(18.5vw,10.2svh),98px);margin:14px 0 24px;line-height:.99}
+  h1 em {padding-left:.65em}
+  .spark {margin-left:.12em}
+  .hero p {font-size:clamp(14px,3.66vw,17px);line-height:1.55}
+  .actions {justify-content:center;gap:10px;margin-top:23px}
+  .hero .btn,dialog .btn {font-size:15px;min-height:50px;padding:12px 16px}
+  .hero .btn {min-width:43%;gap:8px}
+  .demo {font-size:15px;margin:14px 0 0}
+  .meta {gap:12px;font-size:12px;padding-bottom:28px;white-space:nowrap}
+  .meta span {gap:5px}
+  dialog {padding:32px 23px 27px}
+  .game main {padding:14px 14px 48px}
+  .lobby-grid,.case-grid {display:flex;flex-direction:column}
+  .panel,.dossier {width:100%;padding:23px}
+  .lobby-grid {margin-top:8px}
+  .game .brand {font-size:0;gap:0}
+  .game header {padding:9px 16px}
+  .game nav {gap:18px}
+  .game nav button {gap:6px}
+  .game .kicker {font-size:10px}
+  .stage {gap:5px 14px;font-size:12px;justify-content:center;margin-bottom:12px}
+  .stage .link {font-size:12px}
+  .stage .simulate {margin:3px auto;padding:5px 15px}
+  .story h2 {font-size:31px;margin:8px 0 10px}
+  .story p,.dossier p {font-size:15px}
+  .story blockquote {margin:14px 0;font-size:18px}
+  .story .prompt {font-size:14px}
+  .control {margin-top:16px;padding-top:14px}
+  .control .btn {width:100%}
+  .dossier h3 {margin:8px 0 3px;font-size:30px}
+  .dossier hr {margin:12px 0 15px}
+  .board {padding:20px 14px}
+  .board h3 {font-size:23px}
+  .board p {font-size:13px}
+  .person small {font-size:10px}
+  table {font-size:13px;table-layout:fixed}
+  th:first-child {width:29%}
+  td,th {padding:10px 3px;overflow-wrap:anywhere}
+  th {font-size:10px;letter-spacing:.04em}
+  .voting .control {padding:12px 14px;gap:8px}
+  .voting .control small {display:inline;margin-left:7px}
+  .traces {font-size:21px}
+  .result td,.result th {font-size:11px}
+}
+@media(max-width:420px){
+  nav {gap:10px}
+  .home nav .help span {display:none}
+  .home nav button {width:34px}
+  .meta {font-size:11px;gap:9px}
+  .hero .btn {font-size:14px;padding:12px}
+  .list li {gap:9px}
+  .list small,.list .link {font-size:12px}
+  .initial {width:30px;height:30px;font-size:15px}
+}
+@media(max-width:359px){
+  .meta .icon,.hero .btn .icon {display:none}
+  .hero p {font-size:13px}
+  .brand {font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

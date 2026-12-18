@@ -1,0 +1,3 @@
+# Extra packages for the Strands Lambda or optional local Bedrock mode
+strands-agents==1.70.0
+boto3>=1.40,<2

@@ -1,0 +1,2 @@
+# Local multiplayer server
+websockets>=15,<17

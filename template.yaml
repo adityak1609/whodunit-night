@@ -1,0 +1,223 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Whodunit Night - Frostfall Hotel NYE mystery (us-east-1)
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [x86_64]
+    MemorySize: 512
+    Timeout: 12
+
+Resources:
+  Rooms:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+      SSESpecification: {SSEEnabled: true}
+
+  Writer:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: server.aws.writer
+      MemorySize: 1024
+      Environment:
+        Variables:
+          TABLE: !Ref Rooms
+          MODEL_ID: us.amazon.nova-micro-v1:0
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt Rooms.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys: ['draft#*']
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource:
+                - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-micro-v1:0
+                - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-micro-v1:0
+
+  WorkflowLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/vendedlogs/states/${AWS::StackName}-cases
+      RetentionInDays: 7
+  PrepareCase:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: EXPRESS
+      Logging:
+        Level: ERROR
+        IncludeExecutionData: false
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt WorkflowLog.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref Writer
+        - Statement:
+            # The log delivery actions do not support resource-level permissions.
+            - Effect: Allow
+              Resource: '*'
+              Action:
+                - logs:CreateLogDelivery
+                - logs:GetLogDelivery
+                - logs:UpdateLogDelivery
+                - logs:DeleteLogDelivery
+                - logs:ListLogDeliveries
+                - logs:PutResourcePolicy
+                - logs:DescribeResourcePolicies
+                - logs:DescribeLogGroups
+      Definition:
+        StartAt: ChooseHiddenTruth
+        TimeoutSeconds: 19
+        States:
+          ChooseHiddenTruth:
+            Type: Task
+            Resource: !GetAtt Writer.Arn
+            Parameters: {step: truth, 'draft.$': '$.draft', 'size.$': '$.size'}
+            Next: DeriveObservations
+          DeriveObservations:
+            Type: Task
+            Resource: !GetAtt Writer.Arn
+            Parameters: {step: derive, 'draft.$': '$.draft', 'size.$': '$.size'}
+            Next: VerifyUniqueCulprit
+          VerifyUniqueCulprit:
+            Type: Task
+            Resource: !GetAtt Writer.Arn
+            Parameters: {step: verify, 'draft.$': '$.draft', 'size.$': '$.size'}
+            Next: DirectMasquerade
+          DirectMasquerade:
+            Type: Task
+            Resource: !GetAtt Writer.Arn
+            Parameters: {step: direct, 'draft.$': '$.draft', 'size.$': '$.size'}
+            TimeoutSeconds: 10
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.directorError'
+                Next: UseVerifiedHousePlan
+            End: true
+          UseVerifiedHousePlan:
+            Type: Pass
+            Parameters: {'draft.$': '$.draft', 'size.$': '$.size'}
+            End: true
+
+  WorkflowFailures:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      TreatMissingData: notBreaching
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Dimensions:
+        - Name: StateMachineArn
+          Value: !Ref PrepareCase
+
+  Sockets:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub ${AWS::StackName}-table
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: '$request.body.action'
+  Game:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: server.aws.socket_handler
+      Timeout: 28
+      Environment:
+        Variables:
+          TABLE: !Ref Rooms
+          WORKFLOW: !Ref PrepareCase
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt Rooms.Arn
+            - Effect: Allow
+              Action: states:StartSyncExecution
+              Resource: !Ref PrepareCase
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Sockets}/live/POST/@connections/*
+  SocketInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      FunctionName: !Ref Game
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Sockets}/live/*
+  SocketProxy:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Sockets
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Game.Arn}/invocations
+  Connect:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Sockets
+      RouteKey: '$connect'
+      Target: !Sub integrations/${SocketProxy}
+  Disconnect:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Sockets
+      RouteKey: '$disconnect'
+      Target: !Sub integrations/${SocketProxy}
+  Moves:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Sockets
+      RouteKey: '$default'
+      Target: !Sub integrations/${SocketProxy}
+  Live:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [Connect, Disconnect, Moves, SocketInvoke]
+    Properties:
+      ApiId: !Ref Sockets
+      StageName: live
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 30
+        ThrottlingRateLimit: 15
+  Website:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 120
+        ThrottlingRateLimit: 40
+  Assets:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: web/
+      Handler: assets.handler
+      Environment:
+        Variables:
+          SOCKET_URL: !Sub wss://${Sockets}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live
+      Events:
+        Home:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Website, Path: /, Method: GET}
+        Files:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Website, Path: '/{file}', Method: GET}
+Outputs:
+  GameUrl:
+    Description: Open this HTTPS URL on each phone.
+    Value: !Sub https://${Website}.execute-api.${AWS::Region}.${AWS::URLSuffix}/
+  WebSocketUrl:
+    Value: !Sub wss://${Sockets}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live
