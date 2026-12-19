@@ -14,25 +14,34 @@ python -m venv .venv
 .\.venv\Scripts\python.exe run.py
 ```
 
-Open [the hotel](http://127.0.0.1:8765/) and select **Try a solo demo** for one human and nine simulated players. In a real room, **Host a game** creates a six-character code. Share it with 4–11 people including the host. Everyone stays on their existing call. The game handles the private screens.
+Open [the hotel](http://127.0.0.1:8765/). **Try a solo demo** puts you alongside nine simulated guests. **Play as the killer** gives you the guilty seat for a rehearsal. Bots share after your first observation and make random predictions and accusations. They do not hold spoken conversations.
+
+For a real party, choose **Host a game** and share the six-character code with 4–11 people including the host. Stay on your usual call. The game does not record or listen to it.
 
 The default server binds to this computer. For a trusted Wi-Fi rehearsal, run `python run.py --host 0.0.0.0` and open the computer’s LAN address on all devices, including the host, so the invite link uses that address. Local HTTP is unencrypted. Use the deployed HTTPS site for separate cities. Local rooms live in memory until the process stops or the six-hour session expires.
 
-## The three-minute walkthrough
+## One party, two ways to play
 
-1. **Meet the guests.** Start a room or the solo demo. Read your private role, secret and mission. The spotlight guest improvises an answer on the call. The host can set a shared countdown. Enable sound for narration and chimes.
-2. **Compare evidence.** Share your observation. Two guests hold records that unlock a deduction together. For example, compare the medical report with a camera repair note to learn which timestamp proves an alibi. Interview staff for hints, answer the question and cross off suspects privately.
-3. **Lose a guest in Act II.** Choose **Simulate a dropout** in the demo or **Guests → Cover seat** in multiplayer. The character stays on the ballot. Another player receives a substitute record privately. Share that fact and ask the understudy about public evidence.
-4. **Make the accusation.** Solve all three acts, nominate friends for awards and cast your vote. After the last ballot, remove a document in the evidence replay to see which suspects become possible again. In solo mode the other ballots are simulated.
-5. **Celebrate together.** Add a New Year’s resolution to the board and save a group postcard after the reveal. The countdown helps pace the party and never forces a vote.
+**Detective** is the default. Everyone learns the culprit at the reveal. In **Deception**, the murderer knows from the start and can bluff on the call. They can also highlight any one published observation anonymously, including their own. The table catches the murderer only if they alone receive the most final votes. A tie lets them escape.
+
+1. **Set the stage.** Choose the mode before starting. The host can set a countdown and open **Shared screen**. Share only that tab on the call. Turn on sound there for narration and chimes. Each player reads their role, allegiance, secret and mission on their phone.
+2. **Compare evidence.** Everyone has a paired record or a speaking part. In the camera puzzle, two guests read their documents to each other and enter the other guest’s clock setting. Both records open together. Solo games and a single remaining operator use ordinary sharing. Ask staff for hints. Cross off suspects privately.
+3. **Take the stand.** Solve the first two acts together. After each, predict a suspect or pass. Only the totals appear after everyone responds. The host can start a 20-second defence for each of up to two leading suspects. Players can each challenge the story once with a published observation. The host continues at the group’s pace.
+4. **Lose a guest in Act II.** Choose **Simulate a dropout** in the demo or **Guests → Cover seat** in multiplayer. The character stays on the ballot, even if guilty. Another player receives a substitute record privately. Share that fact and ask the understudy about public evidence.
+5. **Face the Midnight Trial.** Make the last deduction on your phone, nominate friends for awards and seal an accusation. An incorrect deduction is accepted without feedback. The final record and vote totals are explained at the reveal. Watch how suspicion shifted and remove a record to test the solution.
+6. **Celebrate together.** If the last ballot arrives 5–180 seconds before the scheduled toast, the reveal waits for that time. Otherwise it runs a five-second countdown. The host can reveal early once all ballots are sealed. Leave a resolution and save the illustrated group postcard.
 
 A refresh or dropped connection preserves the seat in the same tab. A player can take over hosting from **Guests** after the host has been absent for 75 seconds. Use **Cover seat** only when a person is actually leaving. Already shared facts stay public.
+
+The shared screen has its own read-only WebSocket credential. It receives public records, acting prompts, anonymous totals, live defence timers and the verdict. It never receives seat assignments, private evidence, player names, individual votes or the murderer’s private briefing. One display can connect at a time. Keep the link within your group. Use **Shared screen → Disconnect display & reset link** to revoke it. A change of host also revokes the link.
 
 ## Why the case is solvable
 
 The engine chooses the culprit first. It generates a consistent timeline, mask rack and locked passage. Guests have a camera sighting, a mask and a key. Each statement comes from that ledger. [The paired documents](backend/server/evidence.py) establish the correct camera time, reverse a mirrored view of the mask rack and identify the key stamp for the exit.
 
 The solver evaluates the evidence without access to the culprit’s identity. A photo outside the ballroom at the instant of the attack clears a guest. The killer must also match the mask and key. Verification requires exactly the chosen culprit to survive all three tests and at least two candidates to survive any two. The engine rejects inconsistent cases before dealing.
+
+The incident can occur at 23:59 or 00:00. Both clocks lag by two or three minutes. Every offered timestamp occurs on the board, so finding the only matching option can no longer bypass the two records.
 
 If someone leaves, an unshared exact statement is retired. Suppose the killer wore a Fox mask and a missing guest’s card identified a suspect’s Owl mask. The replacement record says **Owl or Stag**. The original observation stays private, and Fox is still impossible for that suspect. For a matching suspect the replacement includes Fox. The solver runs again on every replacement. It never removes the absent character or rerolls the case.
 
@@ -47,7 +56,7 @@ If someone leaves, an unshared exact statement is retired. Suppose the killer wo
 | [API Gateway WebSockets](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html) | Sends a filtered view to each connection. The room code admits guests only before play. Each seat has a separate random reconnect token. |
 | DynamoDB | Stores draft cases for ten minutes and rooms for six hours. Conditional writes prevent simultaneous moves from silently overwriting each other. Application checks enforce expiry even before TTL cleanup. |
 
-The game displays **House script** when running without AWS or when the model response fails validation. **Bedrock · Strands** indicates an accepted model plan. Case facts are always produced by the same Python engine. Interviews are private to the asking player and limited to 24 questions per player per case. On AWS the question goes to Bedrock, so leave personal details out.
+The game displays **House script** when running without AWS or when the model response fails validation. **Bedrock · Strands** indicates an accepted model choice. At the close of each poll, [the director](backend/server/trial.py) can choose a suitable prompt about a tie, a shift in suspicion, a departure or a looming countdown. Its inputs are anonymous vote totals, the open acts, the number away and allowed cues. The server selects a fallback if the model is unavailable. Only game events inform these prompts. Interviews are private to the asking player and limited to 24 questions per player per case. On AWS the question goes to Bedrock, so leave personal details out.
 
 ## Deploy a short-lived demo
 
@@ -71,6 +80,6 @@ To try the cloud director and interviews locally with a configured AWS identity,
 .\.venv\Scripts\python.exe -m tests.browser_game
 ```
 
-The browser test uses installed Chrome. The suite covers 800 generated cases, all 6,000 single-seat departures in those cases, multiple departures, a departing culprit, forged moves, private views, reconnects, votes, and invalid director output. It exercises the actual Strands SDK and Lambda code with stubbed AWS requests. The separate Chrome test creates ten isolated sessions and solves from the public board. These are local checks. A live deployment and a real Bedrock invocation are still unverified.
+The browser test uses installed Chrome. The suite covers 800 generated cases, all 6,000 single-seat departures in those cases, multiple departures, a departing culprit, forged moves, private views, reconnects, votes, display revocation and invalid director output. It exercises the actual Strands SDK and Lambda code with stubbed AWS requests. The Chrome test uses ten isolated player sessions plus the shared screen, solves the clock with two phones, challenges a suspect, casts private ballots, checks the synchronized verdict and tries both solo modes. These are local checks. Live AWS deployment, model calls, cloud narration and human playtesting are still unverified.
 
 The hotel and camera illustrations were generated for this project. Local font licenses are included for [DM Sans](web/DM-Sans-LICENSE.txt) and [Playfair Display](web/Playfair-LICENSE.txt).
