@@ -63,7 +63,8 @@ function home() {
       ${button("host", icon("key") + "Host a game", "btn primary")}
       ${button("join", icon("enter") + "Join a game", "btn secondary")}
     </div>
-    ${button("demo", icon("play") + "Try a solo demo", "demo")}
+    <div class="trials">${button("demo", icon("play") + "Try a solo demo", "demo")}
+      ${button("bluff-demo","Play as the killer","demo alt")}</div>
   </section>
   <div class="meta"><span>${icon("people")}4–11 players</span><b></b>
     <span>${icon("time")}15–25 min</span><b></b><span>${icon("phone")}One phone each</span></div>`;
@@ -91,10 +92,11 @@ function showEntry(join) {
 function how() {
   dialog("how", "How to play", `<ol class="instructions">
     <li><strong>Get everyone on a call.</strong> Use your usual voice or video app. Share the room code with 4–11 players, including the host. Keep your own screen private.</li>
-    <li><strong>Meet your character.</strong> Read your secret and try your personal mission. You decide whether to introduce yourself. Even the killer gets to investigate.</li>
-    <li><strong>Share and deduce.</strong> Read your observation aloud. Each act has two records held on separate phones. Link them to solve a question together. Interview witnesses for hints.</li>
+    <li><strong>Choose a mode.</strong> In Detective the culprit is a surprise for everyone. In Deception one guest knows, may bluff and can send one tip using real evidence. Read your private file.</li>
+    <li><strong>Share and deduce.</strong> Read your observation aloud. Two guests hold the records. For the cameras, each sets the other guest’s clock information. Interview staff for hints.</li>
+    <li><strong>Test your suspicions.</strong> After each of the first two acts, privately predict or pass. Defend a suspect on the call and challenge a story with a clue.</li>
     <li><strong>Rule out suspects.</strong> A photo outside the ballroom at the time of the attack clears a guest. The killer must also match the mask and key. Tap names to cross them off privately.</li>
-    <li><strong>Vote and celebrate.</strong> Even an absent character can be guilty. In Guests the host can appoint an understudy. After the vote, test the evidence and leave a New Year’s toast.</li>
+    <li><strong>Vote and celebrate.</strong> Make the final deduction privately and accuse someone. Even an absent character can be guilty. In Deception, the killer escapes unless they alone get the most votes. Replay the evidence and share a toast.</li>
     </ol>${button("close", "Got it", "btn primary wide")}`, "The house rules");
 }
 
@@ -106,7 +108,7 @@ function guestList(manage = false) {
     if (!p.away && state.phase === "play" && !p.bot) status = p.pending ? "To share" : "Shared";
     if (!p.away && p.presence !== "here") status = p.presence === "absent" ? "Offline" : "Rejoining";
     const display = p.introduced ? state.suspects[p.introduced-1].role : p.city;
-    const canRemove = manage && host() && state.phase !== "end" && i !== state.me && !p.away;
+    const canRemove = manage && host() && !["end","curtain"].includes(state.phase) && i !== state.me && !p.away;
     return `<li><span class="initial">${esc(Array.from(p.name)[0].toUpperCase())}</span><div>
       <strong>${esc(p.name)}${i === state.me ? " (you)" : ""}</strong><small>${esc(display || "Guest")}</small></div>
       <small class="status">${status}</small>
@@ -131,6 +133,7 @@ function lobby() {
     <p>Get everyone on a call and share this room code. Each guest needs their own screen.</p>
     <div class="room-code">${esc(state.code)}</div>
     ${button("copy", icon("copy") + "Copy invite link", "btn secondary")}
+    ${modeOptions()}
     ${host() ? button("clock",icon("time")+(state.deadline ? "Adjust countdown" : "Add a New Year’s countdown"),"link wide clock-button") : ""}
     <div class="start">${host() ? button("start", "Start the mystery " + icon("arrow"), "btn primary wide", count < 4 ? "disabled" : "") : ""}
     <small>${count < 4 ? `Waiting for ${4 - count} more to start` : host() ? "Starting locks the guest list." : "Waiting for the host to start…"}</small></div>
@@ -141,7 +144,7 @@ function lobby() {
 const roundNames = ["I", "II", "III"];
 function stageLine() {
   return `${clockMarkup()}<div class="stage"><span>${state.demo ? "Solo demo" : "Room " + esc(state.code)}</span>
-    <span>${icon("star")} ${esc(state.director)}</span>
+    <span>${icon("star")} ${modeNames[state.mode]} · ${esc(state.director)}</span>
     ${button("proof", icon("check") + "One solution", "link")}
     ${state.demo && state.phase === "play" && !state.players.some(p => p.away) ?
       button("simulate", "Simulate a dropout", "simulate") : ""}
@@ -153,8 +156,8 @@ function file() {
     <div class="kicker">${icon("lock")} Private · Only you</div>
     <h3>${esc(p.role)}</h3>
     <div class="occupation">The ${esc(p.job.toLowerCase())}</div>
-    ${button("secret", showSecret ? "Close private file" : "Read secret & mission", "link")}
-    ${showSecret ? `<p class="secret">${esc(state.secret)}</p>
+    ${button("secret", showSecret ? "Close private file" : state.mode==="deception" ? "Check allegiance & secret" : "Read secret & mission", "link")}
+    ${showSecret ? `${allegiance()}<p class="secret">${esc(state.secret)}</p>
       <strong>Secret mission</strong><p class="secret">${esc(state.mission)}</p>
       ${button("mission", state.completed ? "✓ Mission completed · Undo" : "Mark mission complete", "link wide")}
       ${me().introduced ? "<small>You introduced yourself to the table.</small>" : button("intro","Introduce my role to everyone","link wide")}` : ""}
@@ -197,14 +200,13 @@ function board() {
     <table><thead><tr><th>Suspect</th>${table.map((act,i) =>
       `<th>${act ? esc(act.unit) : "Act " + roundNames[i]}</th>`).join("")}${ended ? "<th>Votes</th>" : ""}</tr></thead>
       <tbody><tr class="target"><td>Test</td>${table.map(act =>
-        `<td>${act?.target ? (act.key==="photo" ? "≠ " : "") + esc(act.target) : icon("lock")}</td>`).join("")}${ended ? "<td></td>" : ""}</tr>${rows}</tbody>
+        `<td>${act?.target || (ballot && finalChoice) ? (act.key==="photo" ? "≠ " : "") + esc(act.target || finalChoice) + (act.target ? "" : " ?") : icon("lock")}</td>`).join("")}${ended ? "<td></td>" : ""}</tr>${rows}</tbody>
     </table>
   </section>`;
 }
 
 function play() {
   const act = state.acts.at(-1);
-  const speaker = state.suspects[act.guest];
   const dropped = state.players.filter(p => p.away);
   const offline = actors().some(p => p.presence === "absent");
   return `${stageLine()}
@@ -216,8 +218,7 @@ function play() {
         <h2>${esc(act.title)}</h2>
         ${state.round === 0 ? "<p>The lights go out during the countdown. Hotelier Adrian Vale lies dead in the ballroom. One of you killed him.</p>" : ""}
         <blockquote>${esc(act.trace)}</blockquote>
-        <p class="prompt"><strong>On the call · ${esc(speaker.role)}</strong><br>${esc(act.prompt)}
-        ${act.partner !== undefined ? `<br><strong>${esc(state.suspects[act.partner].role)}</strong>, challenge that story with one question.` : ""}</p>
+        ${focusLine(act)}${tipBanner()}
         <div class="story-actions">${button("interview",icon("book")+"Interview "+staff[act.key][0],"btn secondary")}
           ${button("listen",icon("sound")+"Narrate","link")}</div>
       </section>
@@ -229,26 +230,28 @@ function play() {
 function vote() {
   const count = actors().filter(p => p.voted).length;
   if (me().voted) selection = state.myVote;
+  if (me().voted) finalChoice = state.myFinal;
   const selected = selection === null ? "Select a suspect" : "Accuse " + esc(state.suspects[selection].role);
   return `${stageLine()}<section class="voting">
-    <div class="kicker flourish">The final accusation</div><h2>Whodunit?</h2>
-    ${honoursBallot()}${board()}<div class="control"><div><strong>${count} / ${actors().length} votes sealed</strong>
-      <small>${me().voted ? "Waiting for everyone else…" : "Your choice is final."}</small></div>
-      ${me().voted ? icon("check") : button("vote", selected, "btn primary", selection === null ? "disabled" : "")}
+    <div class="kicker flourish">The Midnight Trial</div><h2>Whodunit?</h2>
+    ${finalTest()}${tipBanner()}${honoursBallot()}${board()}<div class="control"><div><strong>${count} / ${actors().length} votes sealed</strong>
+      <small>${me().voted ? "Waiting for everyone else…" : finalChoice ? "Your choice is final." : "Choose your deduction above."}</small></div>
+      ${me().voted ? icon("check") : button("vote", selected, "btn primary", selection === null || !finalChoice ? "disabled" : "")}
     </div></section>`;
 }
 function ending() {
   const v = state.verdict;
   const guilty = state.suspects[v.culprit];
   return `${clockMarkup()}<section class="result">
-      <div class="kicker flourish">${v.yourVote === v.culprit ? "You cracked the case" : "The culprit escaped your vote"}</div>
+      <div class="kicker flourish">${state.mode==="deception" ? (v.caught ? "The table caught the killer" : "The killer escaped") : v.yourVote === v.culprit ? "You cracked the case" : "The culprit escaped your vote"}</div>
       <h2>${esc(guilty.role)}</h2>
       <p>The ${esc(guilty.job.toLowerCase())} killed Adrian Vale.</p>
       <div class="traces">${state.acts.map(a => `<div><small>${a.key==="photo"?"Alibi time":esc(a.key)}</small>${esc(a.target)}</div>`).join("")}</div>
       <div class="panel"><h3>The motive</h3><p>From the killer’s private file</p>
       <blockquote>“${esc(v.motive)}”</blockquote>
       <p>You voted for <strong>${esc(state.suspects[v.yourVote].role)}</strong>. ${v.correct} of ${v.total} players were right${state.demo ? " (including simulated votes)" : ""}.</p></div>
-      ${replay()}${certificates()}${party()}
+      <div class="panel"><h3>Your final deduction · ${esc(v.yourFinal)}</h3><p>${v.yourFinal===state.acts[2].target ? "You got it. " : ""}${esc(state.acts[2].explanation)}</p></div>
+      ${trend()}${replay()}${certificates()}${party()}
       ${board()}
       ${button("exit", "Back to home", "btn primary")}
     </section>`;
@@ -259,7 +262,8 @@ function render(top = false) {
   const openTests = [...document.querySelectorAll(".link-test[open]")].map(t=>t.dataset.index);
   document.body.className = "game " + state.phase;
   navigation();
-  main.innerHTML = ({lobby, play, vote, end: ending})[state.phase]();
+  main.innerHTML = ({lobby, play, poll:predictions, debate, vote, curtain, end: ending})[state.phase]();
+  trialTicker();
   if (expanded && $(".honours")) $(".honours").open = true;
   for(const i of openTests) {
     const el = $(`.link-test[data-index="${i}"]`);
@@ -277,6 +281,7 @@ function reset() {
   lastMidnight = 0;
   sessionStorage.removeItem(storageKey);
   state = session = selection = null;
+  finalChoice = null;
   showSecret = false; marks.clear();
   history.replaceState(null, "", "/");
   modal.close();
@@ -296,7 +301,7 @@ function onMessage(event) {
       pendingQuestion = null;
       if (panel === "interview" && modal.open) interview(talkIndex, standby);
     }
-    if (session && /closed|expired|elsewhere/.test(data.error)) reset();
+    if (session && /seat has been closed|expired|elsewhere/i.test(data.error)) reset();
     if (modal.open) $("#error").textContent = data.error;
     else notify(data.error);
     return;
@@ -307,7 +312,7 @@ function onMessage(event) {
     return;
   }
   if (data.reply) return answered(data);
-  if (["wish", "clock", "takeover", "introduce"].includes(data.ack)) modal.close();
+  if (["wish", "clock", "takeover", "introduce","challenge","tip"].includes(data.ack)) modal.close();
   if (!data.state) return;
   if (data.now) driftMs = data.now - Date.now();
   if (data.token) {
@@ -324,6 +329,7 @@ function onMessage(event) {
   state = next;
   if (changed) {
     modal.close();
+    showSecret = false;
     notify("");
   }
   if (redraw) render(changed);
@@ -389,6 +395,7 @@ function confirmCover(i) {
 }
 function leave() {
   if (state.phase === "end") return reset();
+  if (state.phase === "curtain") return notify("All ballots are sealed. The reveal is coming.");
   dialog("leave", "Leave this game?", `<p>${state.demo ? "Your solo demo will end." :
     "Your seat will close. Refresh the page instead if you just need to reconnect."}</p>
     <div class="actions">${button("exit", "Leave game", "btn primary")}${button("close", "Stay", "btn secondary")}</div>`);
@@ -458,6 +465,17 @@ document.addEventListener("click", event => {
       a.download="Frostfall-Hotel.png";a.click();break;
     }
     case "demo": case "start": case "takeover": move(action); break;
+    case "bluff-demo": move("demo",{mode:"deception"}); break;
+    case "mode": move("mode",{mode:target.dataset.mode}); break;
+    case "file": caseFile(); break;
+    case "tip-menu": tipMenu(); break;
+    case "challenge-menu": challengeMenu(); break;
+    case "challenge": case "tip": move(action,{round:state.round,suspect:seat}); break;
+    case "predict": move(action,{round:state.round,seat}); break;
+    case "floor": move(action,{round:state.round,index:seat}); break;
+    case "continue": move(action,{round:state.round}); break;
+    case "theory": finalChoice = target.dataset.value; render(); break;
+    case "reveal": move(action); break;
     case "copy": copyInvite(); break;
     case "guests": guests(); break;
     case "leave": leave(); break;
@@ -478,9 +496,9 @@ document.addEventListener("click", event => {
     case "select":
       if (!me().voted) { selection = seat; marks.delete(seat); render(); }
       break;
-    case "vote": if (selection !== null) {
+    case "vote": if (selection !== null && finalChoice) {
       for (const [award, nominee] of Object.entries(nominations)) if (state.players[nominee].away) delete nominations[award];
-      move("vote", {seat: selection, awards:nominations});
+      move("vote", {seat: selection, choice:finalChoice, awards:nominations});
     } break;
   }
 });

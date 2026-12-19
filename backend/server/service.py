@@ -4,7 +4,7 @@ import json
 import secrets
 import time
 
-from . import game
+from . import game, trial
 from .director import local_case
 from .game import GameError, require
 from .witness import interview
@@ -51,16 +51,21 @@ def _handle(store, connection, raw, make_case):
             require(len(code) == 6 and all(c in ALPHABET for c in code), "Enter the six-character code.")
             room = store.get(code)
             require(room and room["expires"] > time.time(), "Room not found or expired.")
+        previous_phase = room["phase"]
         former = [p["connection"] for p in room["players"] if p.get("connection")]
         if creating or action == "join":
             if action == "demo":
                 msg.update(name="You", city="Delhi")
             me, token = game.join(room, msg, connection)
             if action == "demo":
+                if msg.get("mode") == "deception":
+                    room["mode"] = "deception"
                 game.start(room, cached_case)
+                me = room["host"]
         else:
             me = game.authenticate(room, msg, connection)
             game.apply(room, me, msg, cached_case)
+            game.reveal_if_due(room)
         if not room["players"]:
             room["expires"] = 0
         previous = room["version"]
@@ -73,6 +78,20 @@ def _handle(store, connection, raw, make_case):
     else:
         raise GameError("The table is busy. Try again.")
 
+    if previous_phase == "poll" and room["phase"] == "debate":
+        # Only the winning conditional write can request an intervention.
+        # A stale response must not overwrite a challenge or a new phase.
+        cue = trial.react(room)
+        if cue:
+            current = store.get(code)
+            if current and current["phase"] == "debate" and current["round"] == room["round"]:
+                current["polls"][-1].update(cue=cue, source="Bedrock · Strands")
+                current["version"] += 1
+                try:
+                    store.save(current, current["version"] - 1)
+                    room = current
+                except Conflict:
+                    pass
     if action == "ask":
         # Reserve one interview before inference. A retry of a conditional
         # write must never duplicate the external model call.
@@ -84,7 +103,7 @@ def _handle(store, connection, raw, make_case):
     outbox = {}
     for i in game.humans(room):
         cid = room["players"][i]["connection"]
-        if action == "ping" and cid != connection:
+        if action == "ping" and cid != connection and previous_phase == room["phase"]:
             continue
         outbox[cid] = {"state": game.view(room, i), "now": int(time.time() * 1000)}
     if action != "ping":

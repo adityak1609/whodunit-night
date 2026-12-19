@@ -46,7 +46,7 @@ def link_records(page):
 
 def deduce(page):
     rows = page.locator("tbody tr").all()
-    target = rows[0].locator("td").all_text_contents()[1:]
+    target = [s.removesuffix(" ?") for s in rows[0].locator("td").all_text_contents()[1:]]
     matches = []
     for i, row in enumerate(rows[1:]):
         values = row.locator("td").all_text_contents()[1:]
@@ -79,6 +79,29 @@ def share_all(page):
         expect(page.locator(".clue")).to_have_count(before - 1)
 
 
+def predict(pages, act):
+    host = pages[0]
+    for i, page in enumerate(pages):
+        page.wait_for_selector(".poll")
+        page.locator('[data-action="predict"]').nth((act + i%2) % 3).click()
+        no_overflow(page)
+    host.wait_for_selector(".debate-grid")
+    click(host,"floor")
+    expect(host.locator("#floor-time")).to_contain_text("s")
+    click(pages[-1],"challenge-menu")
+    click(pages[-1],"challenge")
+    expect(host.locator(".chair .tip")).to_contain_text("Challenge")
+    for page in pages:
+        no_overflow(page)
+    click(host,"continue")
+
+
+def seal_theory(page):
+    answer = link_answer(page)
+    page.locator(f'[data-action="theory"][data-value="{answer}"]').click()
+    expect(page.locator(".target")).to_contain_text(answer)
+
+
 def play(browser, origin):
     errors, pages = [], []
     for i in range(10):
@@ -98,6 +121,8 @@ def play(browser, origin):
 
     host = pages[0]
     expect(host.locator(".list li")).to_have_count(10)
+    host.locator('[data-mode="deception"]').click()
+    expect(pages[1].locator(".modes")).to_contain_text("Deception")
     click(host, "clock")
     click(host, "practice")
     expect(pages[1].locator(".clock-bar")).to_be_visible()
@@ -134,17 +159,34 @@ def play(browser, origin):
         for page in pages:
             no_overflow(page)
             share_all(page)
-        link_records(host)
+        if act == 0:
+            for page in pages:
+                if not page.locator(".directive").count():
+                    click(page,"secret")
+            killers = [page for page in pages if page.locator(".villain").count()]
+            assert len(killers) == 1
+            click(killers[0],"tip-menu")
+            click(killers[0],"tip")
+            expect(host.locator(".tip")).to_contain_text("Anonymous tip")
+        if act < 2:
+            link_records(host)
         click(host, "next")
+        if act < 2:
+            predict(pages, act)
     host.wait_for_selector(".voting")
+    seal_theory(host)
     answer = deduce(host)
     host.locator(".honours summary").click()
     host.select_option('[data-award="0"]', '1')
     for page in pages:
         page.wait_for_selector(".voting")
+        if page != host:
+            seal_theory(page)
         no_overflow(page)
         page.locator('[data-action="select"]').nth(answer).click()
         click(page, "vote")
+    host.wait_for_selector(".curtain")
+    click(host,"reveal")
     for page in pages:
         expect(page.locator(".result")).to_contain_text("9 of 9")
         no_overflow(page)
@@ -169,12 +211,20 @@ def play(browser, origin):
     for _ in range(3):
         host.wait_for_selector(".clue")
         share_all(host)
-        link_records(host)
+        if _ < 2:
+            link_records(host)
         click(host, "next")
+        if _ < 2:
+            predict([host], _)
     host.wait_for_selector(".voting")
+    seal_theory(host)
     host.locator('[data-action="select"]').nth(deduce(host)).click()
     click(host, "vote")
-    expect(host.locator(".result")).to_contain_text("You cracked the case")
+    expect(host.locator(".result")).to_contain_text("You cracked the case", timeout=12000)
+    click(host, "exit")
+    click(host, "bluff-demo")
+    click(host, "secret")
+    expect(host.locator(".villain")).to_contain_text("You killed Vale")
     assert not errors, errors
     print("Passed ten browsers, reconnect, dropout, public deduction, vote, verdict and solo demo.")
 

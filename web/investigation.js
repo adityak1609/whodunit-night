@@ -51,20 +51,21 @@ function deduction(act) {
       `<article><strong>${esc(record.title)}</strong><p>${esc(record.text)}</p></article>` :
       `<article class="missing">${icon("lock")}Record ${i+1} is still sealed</article>`).join("")}</div>
     ${act.target ? `<div class="matched">${icon("check")}<span>${esc(act.explanation)}</span></div>` :
+      state.round===2 ? `<p>Make your final deduction privately on the ballot. The answer stays sealed until the reveal.</p>` :
       available ? `<strong>${esc(act.question)}</strong>
         <div class="choices">${act.choices.map(v => button("deduce", esc(v), "btn secondary", `data-value="${esc(v)}"`)).join("")}</div>
         <small>Discuss it on the call. Anyone can answer for the group.</small>` :
         `<small>${act.clockReady !== undefined ? `Two-phone clock · ${act.clockReady} of 2 settings confirmed. Read the records to each other on the call.` : "Share your cards to uncover both halves of this deduction."}</small>`}
     <div class="control"><div><strong>${Object.keys(act.facts).length} / ${state.players.length} observations</strong>
       <small>${progressText(act)}</small></div>
-      ${host() ? button("next", (state.round === 2 ? "Open voting" : "Next round") + icon("arrow"), "btn primary",
-        act.target && Object.keys(act.facts).length === state.players.length ? "" : "disabled") : ""}
+      ${host() ? button("next", (state.round === 2 ? "Open voting" : "Open secret poll") + icon("arrow"), "btn primary",
+        (act.target || state.round === 2) && Object.keys(act.facts).length === state.players.length ? "" : "disabled") : ""}
     </div>
   </section>`;
 }
 function progressText(act) {
   if (Object.keys(act.facts).length === state.players.length) {
-    if (!act.target) return "Link the two records to continue.";
+    if (!act.target && state.round!==2) return "Link the two records to continue.";
     return host() ? "Ready when the group is." : "Waiting for the host.";
   }
   if (state.demo && !Object.keys(act.facts).length) return "Simulated guests share after you.";

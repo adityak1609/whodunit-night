@@ -130,13 +130,21 @@ class TableTests(unittest.TestCase):
                     data = self.move(i, "share", round=index, suspect=card["suspect"], setting=setting)
                     self.assertNotIn("error", data[str(i)])
             key = case["plan"][index]["trace"]
-            self.assertIn("error", self.move(people[0], "next", round=index)[str(people[0])])
-            self.move(people[0], "deduce", round=index, choice=evidence.combine(key, case["acts"][key]["data"]))
+            final = evidence.combine(key, case["acts"][key]["data"])
+            if index < 2:
+                self.assertIn("error", self.move(people[0], "next", round=index)[str(people[0])])
+                self.move(people[0], "deduce", round=index, choice=final)
             data = self.move(people[0], "next", round=index)
+            if index < 2:
+                for i in people:
+                    data = self.move(i, "predict", round=index, seat=ballot_id)
+                data = self.move(people[0], "continue", round=index)
         self.assertEqual(data[str(people[0])]["state"]["phase"], "vote")
         for i in people:
             self.assertNotIn("verdict", data[str(i)]["state"])
-            data = self.move(i, "vote", seat=ballot_id)
+            data = self.move(i, "vote", seat=ballot_id, choice=final)
+        self.assertNotIn("verdict", data[str(people[0])]["state"])
+        data = self.move(people[0], "reveal")
         result = data[str(people[0])]["state"]["verdict"]
         self.assertEqual((result["culprit"], result["correct"]), (ballot_id, 9))
 

@@ -18,6 +18,16 @@ LINES = {
     "mask": "The looking glass. Beneath the shattered chandelier, a mirror caught the killer's mask. Can you trust your eyes?",
     "key": "The locked passage. Footprints in the snow lead away from the ballroom. Whose key could lock that passage?",
     "vote": "The clock has struck twelve. The killer is still amongst you. Seal your accusation.",
+    "poll": "Who do you suspect? Make a private prediction. Keep your reasons for the debate.",
+    "curtain": "The ballots are sealed. One of you knows more than you let on.",
+    "tie": "The room is split. Give each side one fact the other side cannot explain.",
+    "turn": "Suspicion has shifted. Who changed their mind, and which record did it?",
+    "heavy": "A crowd can be wrong. Who will make the strongest case for the defence?",
+    "quiet": "No accusations yet. Pick one record and explain who it clears.",
+    "alibi": "Give your alibi in twenty seconds. Then ask another guest to back it up.",
+    "challenge": "Find a weakness in the leading theory. Challenge it with a published clue.",
+    "archive": "Someone has left. Who can defend the missing guest using the public file?",
+    "hurry": "The countdown is nearly over. Give us your strongest piece of evidence.",
 }
 for person in ("Vera Bell", "Felix Hart", "Iris Dale", "Hugo Frost", "Nina Park", "Otis Gray",
                "Ada Stone", "Leo Finch", "Mira Shah", "Kit Reed", "Bea Lane"):

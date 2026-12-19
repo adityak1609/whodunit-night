@@ -44,10 +44,15 @@ class InvestigationTests(unittest.TestCase):
             self.assertTrue(all(act["links"]))
             self.assertIn("error", self.move("deduce", round=i, choice="unverified"))
             answer = evidence.combine(act["key"], case["acts"][act["key"]]["data"])
-            self.move("deduce", round=i, choice=answer)
+            if i < 2:
+                self.move("deduce", round=i, choice=answer)
             self.move("next", round=i)
+            if i < 2:
+                self.move("predict", round=i, seat=0)
+                self.move("continue", round=i)
         self.assertIn("error", self.move("vote", seat=0, awards={game.AWARDS[0]: 0}))
-        self.move("vote", seat=0, awards={game.AWARDS[0]: 2})
+        self.move("vote", seat=0, choice=answer, awards={game.AWARDS[0]: 2})
+        self.move("reveal")
         self.assertEqual(self.state["honours"][1]["winners"], [2])
         remaining = set(range(10))
         for act in self.state["acts"]:

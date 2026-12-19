@@ -84,7 +84,8 @@ function announce() {
   const phase = state?.phase;
   const clips = phase === "play" ? [...(state.round === 0 ? ["intro"] : []),state.acts.at(-1).key] :
     phase === "end" ? [state.suspects[state.verdict.culprit].role.replaceAll(" ","-")] :
-    phase === "vote" ? ["vote"] : ["arrival"];
+    phase === "debate" ? [state.cue] :
+    ["vote", "poll", "curtain"].includes(phase) ? [phase] : ["arrival"];
   if (window.AudioContext) {
     audio ||= new AudioContext();
     audio.resume().catch(()=>{});
