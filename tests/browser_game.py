@@ -17,7 +17,7 @@ def no_overflow(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-def link_records(page):
+def link_answer(page):
     """Answer using the two visible records only, just as a player would."""
     page.wait_for_selector(".choices")
     first, second = page.locator(".pair article p").all_text_contents()
@@ -33,7 +33,13 @@ def link_records(page):
         answer = re.search(door + " = (Sun|Moon|Star)", second).group(1)
     else:
         mins = re.search(r"(\d+) minutes slow", second)
-        answer = "23:" + (str(60 - int(mins.group(1))) if mins else re.search(r"11:(\d+)",second).group(1))
+        offset = int(mins.group(1)) if mins else 60 - int(re.search(r"11:(\d+)",second).group(1))
+        answer = f"23:{(59 if '23:59' in first else 60) - offset}"
+    return answer
+
+
+def link_records(page):
+    answer = link_answer(page)
     page.locator(f'[data-action="deduce"][data-value="{answer}"]').click()
     page.wait_for_selector(".matched")
 
@@ -49,6 +55,21 @@ def deduce(page):
             matches.append(i)
     assert len(matches) == 1
     return matches[0]
+
+
+def synchronize(pages):
+    holders = [p for p in pages if p.locator(".clock-lock").count()]
+    if not holders:
+        return
+    assert len(holders) == 2
+    notes = [p.locator(".clue:has(.clock-lock) .enclosure").inner_text() for p in holders]
+    for page, other in zip(holders, reversed(notes)):
+        if "23:59" in other or "00:00" in other:
+            setting = re.search("23:59|00:00",other).group()
+        else:
+            setting = "2 min" if "2 minutes" in other or "11:58" in other else "3 min"
+        page.locator(f'[data-setting="{setting}"]').click()
+        expect(page.locator(".clock-lock")).to_have_count(0)
 
 
 def share_all(page):
@@ -109,6 +130,8 @@ def play(browser, origin):
             click(host, "close")
         for page in pages:
             page.wait_for_selector(".clue")
+        synchronize(pages)
+        for page in pages:
             no_overflow(page)
             share_all(page)
         link_records(host)

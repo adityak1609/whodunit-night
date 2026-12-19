@@ -13,7 +13,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/j
 FILES = {"/" + f.name: f for f in Path(__file__).parent.iterdir() if f.suffix in TYPES}
 LINES = {
     "arrival": "Welcome to the Frostfall Hotel. As the old year slips away, someone here is planning a murder.",
-    "intro": "At midnight, the lights go out. When they return, hotelier Adrian Vale lies dead in the ballroom. One of you killed him.",
+    "intro": "As the party counts down to midnight, the lights go out. When they return, hotelier Adrian Vale lies dead in the ballroom. One of you killed him.",
     "photo": "The missing minutes. The cameras kept rolling in the storm. Which guests were outside the ballroom when Vale died?",
     "mask": "The looking glass. Beneath the shattered chandelier, a mirror caught the killer's mask. Can you trust your eyes?",
     "key": "The locked passage. Footprints in the snow lead away from the ballroom. Whose key could lock that passage?",

@@ -18,6 +18,13 @@ class CaseTests(unittest.TestCase):
                 truth = mystery.make_truth(count, rng)
                 case = mystery.derive(truth, rng)
                 mystery.verify(case)
+                director.direct(case)
+                leads = [c["owner"] for a in case["acts"].values() for c in a["cards"] if c["link"] is not None]
+                speakers = {s[k] for s in case["plan"] for k in ("guest", "partner") if k in s}
+                self.assertEqual(len(set(leads)), min(count, 6))
+                self.assertEqual(set(leads) | speakers, set(range(count)))
+                self.assertEqual({p["photo"].split()[-1] for p in truth["profiles"]},
+                                 set(evidence.SCENES["photo"]["choices"]))
                 for act in case["acts"].values():
                     self.assertEqual(set(range(count)), {c["owner"] for c in act["cards"]})
                     self.assertTrue(all(c["owner"] != c["suspect"] for c in act["cards"]))
@@ -116,7 +123,11 @@ class TableTests(unittest.TestCase):
                 self.assertEqual(sum(c["archive"] for i in people for c in data[str(i)]["state"]["private"]), 1)
             for i in people:
                 for card in data[str(i)]["state"]["private"]:
-                    data = self.move(i, "share", round=index, suspect=card["suspect"])
+                    setting = None
+                    if "sync" in card:
+                        fields = case["truth"]["records"]["photo"]
+                        setting = f"{fields['slow']} min" if card["sync"]["field"] == "camera delay" else evidence.clock(fields["minute"])
+                    data = self.move(i, "share", round=index, suspect=card["suspect"], setting=setting)
                     self.assertNotIn("error", data[str(i)])
             key = case["plan"][index]["trace"]
             self.assertIn("error", self.move(people[0], "next", round=index)[str(people[0])])
@@ -146,8 +157,9 @@ class TableTests(unittest.TestCase):
 
     def test_keep_shared_records_through_multiple_departures(self):
         data = self.move(0, "start")
-        card = data["1"]["state"]["private"][0]
-        data = self.move(1, "share", round=0, suspect=card["suspect"])
+        who = next(i for i in range(1,10) if not data[str(i)]["state"]["private"][0]["link"])
+        card = data[str(who)]["state"]["private"][0]
+        data = self.move(who, "share", round=0, suspect=card["suspect"])
         facts = data["0"]["state"]["acts"][0]["facts"]
         for i in range(1, 10):
             data = self.move(0, "cover", seat=i, name=f"Player {i}")

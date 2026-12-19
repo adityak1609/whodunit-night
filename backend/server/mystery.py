@@ -4,7 +4,7 @@ import secrets
 from copy import deepcopy
 from itertools import product
 
-from .evidence import AXES, build_records, combine, matches, options, readings, validate_records
+from .evidence import AXES, SCENES, build_records, combine, matches, options, readings, validate_records
 
 # Name, public occupation, private stake. The stake is a reason to lie, not proof of guilt.
 CAST = [
@@ -55,10 +55,17 @@ def make_truth(size, rng=None):
     profiles = [{} for _ in range(size)]
     for key, buckets in zip(AXES, zip(*patterns)):
         answer = combine(key, records[key])
-        for profile, fits in zip(profiles, buckets):
+        # Every offered timestamp must actually occur, even at a four-seat table.
+        # A photograph at a different time cannot establish an alibi.
+        timing = {}
+        if key == "photo":
+            other_times = [t for t in SCENES[key]["choices"] if t != answer]
+            decoy_seats = rng.sample([i for i, fits in enumerate(buckets) if fits], 2)
+            timing = dict(zip(decoy_seats, other_times))
+        for i, (profile, fits) in enumerate(zip(profiles, buckets)):
             choices = [v for v in options(key) if matches(key, v, answer) == fits]
-            if key == "photo" and fits:
-                choices = [v for v in choices if v[-2:] in ("46", "48", "50")]
+            if i in timing:
+                choices = [v for v in choices if v.endswith(timing[i])]
             profile[key] = rng.choice(choices)
     return {"culprit": culprit, "cast": cast, "profiles": profiles, "records": records}
 
@@ -67,14 +74,23 @@ def derive(truth, rng=None):
     rng = rng or secrets.SystemRandom()
     profiles = truth["profiles"]
     acts = {}
-    for key in AXES:
+    rota = list(range(len(profiles)))
+    rng.shuffle(rota)
+    for number, key in enumerate(AXES):
         data = truth["records"][key]
         answer = combine(key, data)
-        keepers = list(range(len(profiles)))
-        rng.shuffle(keepers)
+        leads = [rota[(2 * number + offset) % len(rota)] for offset in (0, 1)]
+        others = [seat for seat in rota if seat not in leads]
+        rng.shuffle(others)
+        keepers = leads + others
+        # Shuffle independently of the document pair to avoid revealing the
+        # other record holder's identity from a card about that character.
+        cycle = list(keepers)
+        rng.shuffle(cycle)
+        subjects = dict(zip(cycle, cycle[1:] + cycle[:1]))
         cards = []
         for i, owner in enumerate(keepers):
-            suspect = keepers[(i + 1) % len(keepers)]
+            suspect = subjects[owner]
             actual = profiles[suspect][key]
             # A weakened report may include a decoy only if that suspect
             # stays on the same side of the exclusion after the handoff.
@@ -116,6 +132,8 @@ def verify(case):
                 or sorted(c["link"] for c in cards if c["link"] is not None) != [0, 1]):
             raise ValueError("Invalid evidence chain")
         answer = combine(key, act["data"])
+        if key == "photo" and {p[key].split()[-1] for p in profiles} != set(SCENES[key]["choices"]):
+            raise ValueError("The photographs give away the answer")
         for c in cards:
             actual = profiles[c["suspect"]][key]
             if (c["owner"] not in seats or c["allowed"] != (c["backup"] if c.get("archive") else [actual])

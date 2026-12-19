@@ -35,6 +35,14 @@ function exhibit(card) {
       <div><span>Issued to</span><strong>${esc(subject)}</strong></div>
       <div><span>${act.key==="key"?"Key stamp":"Mask pattern"}</span><strong>${esc(value)}</strong></div></div>`;
 }
+function clockLock(card) {
+  const {name, field, choices} = card.sync;
+  return `<div class="clock-lock">
+    <strong>${icon("time")} Two-phone clock</strong>
+    <p>Read your record to <b>${esc(name)}</b>. Ask for their ${esc(field)}. Tap it to share your clue.</p>
+    <div>${choices.map(value=>button("share", esc(value), "btn ink", `data-seat="${card.suspect}" data-setting="${esc(value)}"`)).join("")}</div>
+    <small>Both records open when the two clocks agree.</small></div>`;
+}
 function deduction(act) {
   const available = act.links.every(Boolean);
   return `<section class="panel deduction">
@@ -46,7 +54,7 @@ function deduction(act) {
       available ? `<strong>${esc(act.question)}</strong>
         <div class="choices">${act.choices.map(v => button("deduce", esc(v), "btn secondary", `data-value="${esc(v)}"`)).join("")}</div>
         <small>Discuss it on the call. Anyone can answer for the group.</small>` :
-        `<small>Share your cards to uncover both halves of this deduction.</small>`}
+        `<small>${act.clockReady !== undefined ? `Two-phone clock · ${act.clockReady} of 2 settings confirmed. Read the records to each other on the call.` : "Share your cards to uncover both halves of this deduction."}</small>`}
     <div class="control"><div><strong>${Object.keys(act.facts).length} / ${state.players.length} observations</strong>
       <small>${progressText(act)}</small></div>
       ${host() ? button("next", (state.round === 2 ? "Open voting" : "Next round") + icon("arrow"), "btn primary",

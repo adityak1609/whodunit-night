@@ -6,6 +6,11 @@ body.blackout .landscape {animation:outage 1.35s ease-out}
 .clock-bar {display:flex;align-items:center;justify-content:center;font-size:14px;gap:12px;flex-wrap:wrap;color:#d5e2e9;padding:10px;background:#102539;border:1px solid #f4cb8145;border-radius:12px;margin:0 0 16px}
 .clock-bar strong,.clock-bar svg {color:var(--gold);font-variant-numeric:tabular-nums}
 .clock-button {margin-top:18px}
+.clock-lock {padding:14px;background:#faefd5;border-radius:10px;border:1px solid #ab7246}
+.clock-lock strong,.clock-lock>div {display:flex;gap:9px;align-items:center}
+.clock-lock strong {color:#72441e}
+.dossier .clock-lock p {font-size:15px;margin-bottom:10px}
+.clock-lock button {flex:1;min-height:42px;padding:10px}
 .game .case-grid {grid-template-columns:minmax(0,1.53fr) minmax(330px,1fr);grid-template-rows:auto auto auto;gap:20px}
 .game .dossier {position:static;grid-area:1/2/3/3}
 .game .board {grid-column:1/-1}

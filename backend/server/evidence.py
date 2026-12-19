@@ -37,7 +37,7 @@ SCENES = {
 
 def build_records(rng):
     return {
-        "photo": {"minute": 0, "slow": rng.choice([2, 3, 4])},
+        "photo": {"minute": rng.choice([1439, 0]), "slow": rng.choice([2, 3])},
         "mask": {"reflected": rng.choice(["left", "right"]), "rack": rng.sample(MASKS, 3)},
         "key": {"exit": rng.choice(DOORS), "stamps": rng.sample(KEYS, 3)},
     }
@@ -45,16 +45,20 @@ def build_records(rng):
 
 def validate_records(key, data):
     if key == "photo":
-        return data["minute"] == 0 and data["slow"] in [2, 3, 4]
+        return data["minute"] in (1439, 0) and data["slow"] in (2, 3)
     if key == "mask":
         return data["reflected"] in ("left", "right") and sorted(data["rack"]) == sorted(MASKS)
     return data["exit"] in DOORS and sorted(data["stamps"]) == sorted(KEYS)
 
 
+def clock(minute):
+    minute %= 1440
+    return f"{minute // 60:02d}:{minute % 60:02d}"
+
+
 def combine(key, data):
     if key == "photo":
-        minute = (data["minute"] - data["slow"]) % 1440
-        return f"{minute // 60:02d}:{minute % 60:02d}"
+        return clock(data["minute"] - data["slow"])
     if key == "mask":
         return data["rack"][-1 if data["reflected"] == "left" else 0]
     return data["stamps"][DOORS.index(data["exit"])]
@@ -63,7 +67,7 @@ def combine(key, data):
 def options(key):
     if key == "photo":
         return [f"{place} {stamp}" for place in ("Lobby", "Garden")
-                for stamp in SCENES[key]["choices"] + ["23:46", "23:48", "23:50"]]
+                for stamp in SCENES[key]["choices"]]
     return SCENES[key]["choices"]
 
 
@@ -78,10 +82,10 @@ def matches(key, value, answer):
 def readings(key, data, archive=False):
     """Alternative documents carry the same rule without the witness statement."""
     if key == "photo":
-        delay = data["slow"]
+        delay, at = data["slow"], clock(data["minute"])
         return [
-            ("Dispatch log", "Ballroom incident recorded at 00:00 sharp.") if archive else
-            ("Medical report", "The fatal blow struck at midnight, exactly 00:00."),
+            ("Dispatch log", f"Ballroom incident recorded at {at} sharp.") if archive else
+            ("Medical report", f"The fatal blow struck at exactly {at}."),
             ("Calibration strip", f"At 12:00 the two cameras both read 11:{60-delay}. The offset never changed.") if archive else
             ("Repair note", f"Both outdoor and lobby cameras ran {delay} minutes slow all night."),
         ]
@@ -107,7 +111,8 @@ def readings(key, data, archive=False):
 def explanation(key, data):
     answer = combine(key, data)
     if key == "photo":
-        return f"At midnight the cameras read {answer}. Anyone there at {answer} was outside the ballroom."
+        return (f"At {clock(data['minute'])} the cameras read {answer}. "
+                f"Anyone photographed at {answer} was outside the ballroom.")
     if key == "mask":
         return f"Reversing the reflected row puts the {answer} mask in the killer’s position."
     return f"The {data['exit']} lock accepts only a {answer} key."

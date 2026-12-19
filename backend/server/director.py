@@ -92,6 +92,21 @@ def bedrock(prompt, system=SYSTEM, records=None):
 
 def direct(case, run_agent=None):
     case["plan"], case["director"] = plan(case, list(range(len(case["truth"]["cast"]))), run_agent)
+    # Reserve the speaking parts for anyone without a document first.
+    # Preserve the director's order and as many preferred speakers as possible.
+    holders = {c["owner"] for a in case["acts"].values() for c in a["cards"] if c["link"] is not None}
+    waiting = list(set(range(len(case["truth"]["cast"]))) - holders)
+    SystemRandom().shuffle(waiting)
+    for step in case["plan"]:
+        if step["guest"] in waiting:
+            waiting.remove(step["guest"])
+    for step in case["plan"]:
+        if not waiting:
+            break
+        if step["guest"] in holders:
+            step["guest"] = waiting.pop()
+    for step, guest in zip(case["plan"], waiting):
+        step["partner"] = guest
     return case
 
 

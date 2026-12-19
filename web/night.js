@@ -58,7 +58,7 @@ function home() {
   main.innerHTML = `<section class="hero">
     <div class="kicker flourish">New Year’s Eve mystery</div>
     <h1>Whodunit<br><em>Night</em><span class="spark">${icon("star")}${icon("star")}${icon("star")}</span></h1>
-    <p>A murder at midnight. A secret on every phone.<br>Solve the case with friends, wherever you are.</p>
+    <p>A midnight mystery. A secret on every phone.<br>Solve the case with friends, wherever you are.</p>
     <div class="actions">
       ${button("host", icon("key") + "Host a game", "btn primary")}
       ${button("join", icon("enter") + "Join a game", "btn secondary")}
@@ -163,7 +163,7 @@ function file() {
       <div class="kicker">${evidenceIcon(state.acts.at(-1).key)}${card.archive ? "Reissued · Hotel archive" : esc(card.artifact)}</div>
       ${exhibit(card)}
       ${card.link ? `<div class="enclosure"><strong>${esc(card.link.title)}</strong>${esc(card.link.text)}</div>` : ""}
-      ${button("share", icon("send") + (card.archive ? "Share archive fact" : "Share clue"), "btn ink wide", `data-seat="${card.suspect}"`)}
+      ${card.sync ? clockLock(card) : button("share", icon("send") + (card.archive ? "Share archive fact" : "Share clue"), "btn ink wide", `data-seat="${card.suspect}"`)}
     </div>`).join("") || `<div class="shared">${icon("check")} All your clues are shared.</div>`}
     <small>${state.private.length ? "Read it aloud. Sharing publishes the observation and any attached record." : "Use the records to make a deduction."}</small>
   </aside>`;
@@ -214,9 +214,10 @@ function play() {
       <section class="panel story">
         <div class="kicker">Act ${roundNames[state.round]} of III &nbsp; · &nbsp; Frostfall Hotel</div>
         <h2>${esc(act.title)}</h2>
-        ${state.round === 0 ? "<p>The lights go out. Hotelier Adrian Vale lies dead in the ballroom. One of you killed him at midnight.</p>" : ""}
+        ${state.round === 0 ? "<p>The lights go out during the countdown. Hotelier Adrian Vale lies dead in the ballroom. One of you killed him.</p>" : ""}
         <blockquote>${esc(act.trace)}</blockquote>
-        <p class="prompt"><strong>On the call · ${esc(speaker.role)}</strong><br>${esc(act.prompt)}</p>
+        <p class="prompt"><strong>On the call · ${esc(speaker.role)}</strong><br>${esc(act.prompt)}
+        ${act.partner !== undefined ? `<br><strong>${esc(state.suspects[act.partner].role)}</strong>, challenge that story with one question.` : ""}</p>
         <div class="story-actions">${button("interview",icon("book")+"Interview "+staff[act.key][0],"btn secondary")}
           ${button("listen",icon("sound")+"Narrate","link")}</div>
       </section>
@@ -465,7 +466,7 @@ document.addEventListener("click", event => {
       if (state.phase === "end") reset(); else move("leave");
       break;
     case "secret": showSecret = !showSecret; render(); break;
-    case "share": move("share", {round: state.round, suspect: seat}); break;
+    case "share": move("share", {round: state.round, suspect: seat, setting:target.dataset.setting}); break;
     case "next": move("next", {round: state.round}); break;
     case "confirm-cover": confirmCover(seat); break;
     case "simulate": confirmCover(state.players.findIndex(p => p.bot && !p.away)); break;

@@ -5,7 +5,7 @@ import secrets
 import time
 
 from .director import BEATS
-from .evidence import SCENES, combine, explanation
+from .evidence import SCENES, clock, combine, explanation
 from .mystery import (MAX_PLAYERS, MIN_PLAYERS, MISSIONS, character, describe,
                       link_record, reseal, solve, verify)
 
@@ -88,6 +88,16 @@ def act_now(room):
     case = room["case"]
     key = case["plan"][room["round"]]["trace"]
     return key, case["acts"][key]
+
+
+def clock_pair(room, act):
+    """Both holders read their own document and enter their partner's setting."""
+    if act["key"] != "photo" or room["demo"]:
+        return None
+    owners = {c["link"]: c["owner"] for c in act["cards"] if c["link"] is not None}
+    if len(set(owners.values())) == 2 and all(i in humans(room) for i in owners.values()):
+        return owners
+    return None
 
 
 def suspect_order(case):
@@ -187,6 +197,10 @@ def apply(room, me, msg, make_case):
             card = next((c for c in act["cards"] if type(msg.get("suspect")) is int and c["owner"] == me
                          and order.index(c["suspect"]) == msg.get("suspect")), None)
             require(card and not card.get("shared"), "That clue is unavailable.")
+            if card["link"] is not None and clock_pair(room, act):
+                required = (f"{act['data']['slow']} min" if card["link"] == 0
+                            else clock(act["data"]["minute"]))
+                require(msg.get("setting") == required, "Check the other guest’s record and try again.")
             card["shared"] = True
             # Simulated guests respond after the human first speaks.
             for c in act["cards"]:
@@ -277,11 +291,13 @@ def view(room, me):
         act, info = case["acts"][key], SCENES[key]
         links = [None, None]
         published = {}
+        pair = clock_pair(room, act)
+        unlocked = not pair or all(c.get("shared") for c in act["cards"] if c["link"] is not None)
         for card in act["cards"]:
             public_id = order.index(card["suspect"])
             if card.get("shared"):
                 published[str(public_id)] = card["allowed"]
-                if card["link"] is not None:
+                if card["link"] is not None and unlocked:
                     links[card["link"]] = link_record(key, act, card)
             elif index == room["round"]:
                 roster[card["owner"]]["pending"] += 1
@@ -290,12 +306,22 @@ def view(room, me):
                         "values": card["allowed"],
                         "text": describe(case, key, card), "archive": bool(card.get("archive")),
                         "artifact": info["artifact"], "link": link_record(key, act, card)})
+                    if pair and card["link"] is not None:
+                        side = card["link"]
+                        state["private"][-1]["sync"] = {
+                            "name": roster[pair[1-side]]["name"],
+                            "field": "camera delay" if side == 0 else "time of death",
+                            "choices": ["2 min", "3 min"] if side == 0 else ["23:59", "00:00"]}
         # Changing a published spotlight when someone leaves could identify
         # that seat's secret character. The cast can field the prompt instead.
         guest = step["guest"]
         public = {k: info[k] for k in ("title", "question", "choices", "trace", "unit")}
         public.update(key=key, links=links, facts=published, guest=order.index(guest),
                       prompt=BEATS[step["beat"]])
+        if "partner" in step:
+            public["partner"] = order.index(step["partner"])
+        if pair and not unlocked:
+            public["clockReady"] = sum(bool(c.get("shared")) for c in act["cards"] if c["link"] is not None)
         if act.get("closed"):
             public["target"] = combine(key, act["data"])
             public["explanation"] = explanation(key, act["data"])
