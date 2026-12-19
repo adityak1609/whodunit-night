@@ -30,12 +30,12 @@ const closeButton = button("close", icon("close"), "close", 'aria-label="Close"'
 const actors = () => state.players.filter(p => !p.away);
 const host = () => state.host === state.me;
 const me = () => state.players[state.me];
-const storageKey = "whodunit.v2";
+const storageKey = presenting ? "whodunit.display."+screenCode : "whodunit.v2";
 const invited = new URL(location.href).searchParams.get("room")?.slice(0, 6).toUpperCase();
-let state = null, session = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+let state = null, session = presenting ? audienceSession(storageKey) : JSON.parse(sessionStorage.getItem(storageKey) || "null");
 let socket, retry, toastTimer, sending, sendTimer, panel, audio, sound = false;
 let marks = new Set(), selection = null, showSecret = false;
-if (invited && invited !== session?.code) session = null;
+if (!presenting && invited && invited !== session?.code) session = null;
 
 function notify(message, duration = 3600) {
   const toast = $("#toast");
@@ -46,6 +46,7 @@ function notify(message, duration = 3600) {
 }
 
 function navigation() {
+  if (presenting) return displayNav();
   nav.innerHTML = (state ? button("guests", icon("people") + `Guests (${actors().length})`) : "") +
     button("how", icon("book") + '<span>How to play</span>', "help", 'aria-label="How to play"') +
     '<i class="divider"></i>' + button("sound", icon(sound ? "sound" : "mute") +
@@ -120,6 +121,7 @@ function guests() {
   dialog("guests", "Guest list", `<p>${state.demo ? "Solo demo with nine simulated guests." :
     state.phase === "lobby" ? "Share the code before you begin." : "A missing heartbeat shows as Rejoining. After 75 seconds, the guest shows as Offline. Only cover a seat if they’ve left for good."}</p>
     <ul class="list">${guestList(true)}</ul>
+    ${host() ? button("display","Shared screen","btn secondary wide") : ""}
     ${!host() && state.canTakeOver ? button("takeover", "Take over as host", "btn secondary wide") : ""}
     ${button("leave", "Leave game", "link leave")}`,
     state.demo ? "Solo demo" : "Room " + esc(state.code));
@@ -134,6 +136,7 @@ function lobby() {
     <div class="room-code">${esc(state.code)}</div>
     ${button("copy", icon("copy") + "Copy invite link", "btn secondary")}
     ${modeOptions()}
+    ${host() ? button("display","Open shared screen","link wide display-option") : ""}
     ${host() ? button("clock",icon("time")+(state.deadline ? "Adjust countdown" : "Add a New Year’s countdown"),"link wide clock-button") : ""}
     <div class="start">${host() ? button("start", "Start the mystery " + icon("arrow"), "btn primary wide", count < 4 ? "disabled" : "") : ""}
     <small>${count < 4 ? `Waiting for ${4 - count} more to start` : host() ? "Starting locks the guest list." : "Waiting for the host to start…"}</small></div>
@@ -146,6 +149,7 @@ function stageLine() {
   return `${clockMarkup()}<div class="stage"><span>${state.demo ? "Solo demo" : "Room " + esc(state.code)}</span>
     <span>${icon("star")} ${modeNames[state.mode]} · ${esc(state.director)}</span>
     ${button("proof", icon("check") + "One solution", "link")}
+    ${host() ? button("display","Shared screen","link") : ""}
     ${state.demo && state.phase === "play" && !state.players.some(p => p.away) ?
       button("simulate", "Simulate a dropout", "simulate") : ""}
     </div>${state.canTakeOver && !host() ? button("takeover","Host offline · Take over","btn secondary") : ""}`;
@@ -257,6 +261,8 @@ function ending() {
     </section>`;
 }
 function render(top = false) {
+  if (presenting) return displayRender();
+  if (["display","copy-display"].includes(panel) && !host()) modal.close();
   if (!state) return home();
   const expanded = $(".honours[open]");
   const openTests = [...document.querySelectorAll(".link-test[open]")].map(t=>t.dataset.index);
@@ -283,6 +289,7 @@ function reset() {
   state = session = selection = null;
   finalChoice = null;
   showSecret = false; marks.clear();
+  if (presenting) return displayOff();
   history.replaceState(null, "", "/");
   modal.close();
   home();
@@ -297,6 +304,7 @@ function onMessage(event) {
   const data = JSON.parse(event.data);
   if (data.ack === sending || data.error || data.closed) finishSend();
   if (data.error) {
+    if (presenting) return reset();
     if (pendingQuestion) {
       pendingQuestion = null;
       if (panel === "interview" && modal.open) interview(talkIndex, standby);
@@ -308,12 +316,14 @@ function onMessage(event) {
   }
   if (data.closed && data.code === session?.code) {
     reset();
-    if (data.ack !== "leave") notify("Your seat is no longer active on this device.");
+    if (!presenting && data.ack !== "leave") notify("Your seat is no longer active on this device.");
     return;
   }
   if (data.reply) return answered(data);
+  if (data.ack === "resetScreen") {modal.close(); notify("Previous display link disabled.");}
   if (["wish", "clock", "takeover", "introduce","challenge","tip"].includes(data.ack)) modal.close();
   if (!data.state) return;
+  if (Boolean(data.state.audience) !== presenting) return;
   if (data.now) driftMs = data.now - Date.now();
   if (data.token) {
     session = {token: data.token, code: data.state.code};
@@ -324,7 +334,7 @@ function onMessage(event) {
   if (data.state.code !== session?.code || (state && data.state.version <= state.version)) return;
   const next = data.state;
   const changed = state?.phase !== next.phase || state?.round !== next.round;
-  const redraw = changed || state.canTakeOver !== next.canTakeOver || data.ack !== "ping" ||
+  const redraw = changed || state.canTakeOver !== next.canTakeOver || !["ping","screenPing"].includes(data.ack) ||
     JSON.stringify({...state, version: 0}) !== JSON.stringify({...next, version: 0});
   state = next;
   if (changed) {
@@ -344,7 +354,7 @@ function connect() {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
   socket = new WebSocket(window.SOCKET_URL || scheme + "//" + location.host + "/ws");
   socket.onopen = () => {
-    if (session) move("resume");
+    if (session) move(presenting ? "watch" : "resume");
     else if (queued) {
       const [action, data] = queued;
       queued = null;
@@ -364,13 +374,17 @@ function connect() {
 }
 let queued;
 function move(action, data = {}) {
+  if (presenting) {
+    if (action==="ping") action="screenPing";
+    else if (action!=="watch") return;
+  }
   if (sending) return;
   if (socket?.readyState !== WebSocket.OPEN) {
     if (!session) queued = [action, data];
     if (socket?.readyState !== WebSocket.CONNECTING) connect();
     return;
   }
-  if (action !== "ping") {
+  if (action !== "ping" && action !== "screenPing") {
     sending = action;
     document.body.setAttribute("aria-busy", "true");
     sendTimer = setTimeout(() => {
@@ -436,7 +450,14 @@ document.addEventListener("click", event => {
   const target = event.target.closest("[data-action]");
   if (!target || target.disabled) return;
   const action = target.dataset.action, seat = Number(target.dataset.seat);
+  if (presenting && !["fullscreen","sound","fireworks"].includes(action)) return;
   switch (action) {
+    case "display": displayOptions(); break;
+    case "copy-display": copyDisplay(); break;
+    case "resetScreen": move(action); break;
+    case "fullscreen":
+      (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>notify("Full screen unavailable."));
+      break;
     case "home": if (state) leave(); else window.scrollTo(0, 0); break;
     case "host": showEntry(false); break;
     case "join": showEntry(true); break;
@@ -502,9 +523,14 @@ document.addEventListener("click", event => {
     } break;
   }
 });
-home();
-if (session) { notify("Rejoining the table…"); connect(); }
-else if (invited) showEntry(true);
+if (presenting) {
+  if (session) {notify("Connecting display…"); connect();}
+  else displayOff();
+} else {
+  home();
+  if (session) { notify("Rejoining the table…"); connect(); }
+  else if (invited) showEntry(true);
+}
 
 // Slow foreground snow. Leave the illustration still for reduced-motion devices.
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {

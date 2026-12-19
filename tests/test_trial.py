@@ -80,6 +80,41 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(self.store.get(self.code)["case"],snapshot)
         self.assertIn("error",self.send(self.killer,"tip",round=0,suspect=1)[str(self.killer)])
 
+    def test_screen_is_separate_read_only_and_revocable(self):
+        key = self.start["0"]["state"]["screenKey"]
+        self.assertNotIn("screenKey",self.start["1"]["state"])
+        self.assertIn("error",self.send("TV","watch",token=self.tokens[0])["TV"])
+        self.assertIn("error",self.send(0,"watch",token=key)["0"])
+        screen = self.send("TV","watch",token=key)["TV"]["state"]
+        self.assertEqual(screen["acts"][0]["facts"],{})
+        self.assertNotIn(key,str(screen))
+        self.assertTrue(screen["audience"])
+        self.assertIn("error",self.send("TV","resume",token=self.tokens[0])["TV"])
+        self.assertIn("error",self.send("TV","cover",token=key,seat=2,name="Seat 2")["TV"])
+        self.assertIn("error",self.send(2,"resetScreen")["2"])
+        self.assertNotIn("TV",self.send(1,"ask",index=0,question="Give me a hint"))
+        for i in range(2):
+            self.open_poll(i)
+            for j in range(6):
+                screen = self.send(j,"predict",round=i,seat=j)["TV"]["state"]
+                self.assertEqual(len(screen["polls"]),i+int(j==5))
+                for field in ("prediction","players","me","host","screenKey","private","bluff","mission","secret"):
+                    self.assertNotIn(field,screen)
+                self.assertNotIn("Seat ",str(screen))
+            self.send(0,"continue",round=i)
+        _, answer = self.share(2)
+        self.send(0,"next",round=2)
+        for i in range(6):
+            screen = self.send(i,"vote",seat=0,choice=answer)["TV"]["state"]
+            self.assertNotIn("verdict",screen)
+            self.assertNotIn("myVote",screen)
+            self.assertNotIn("myFinal",screen)
+            self.assertNotIn("target",screen["acts"][2])
+        screen=self.send(0,"reveal")["TV"]["state"]
+        self.assertEqual(set(screen["verdict"]), {"culprit","correct","tally","total","caught"})
+        self.assertTrue(self.send(0,"resetScreen")["TV"]["closed"])
+        self.assertIn("error",self.send("TV","watch",token=key)["TV"])
+
     def test_poll_privacy_departure_reaction_and_challenge(self):
         self.open_poll(0)
         for i in range(5):

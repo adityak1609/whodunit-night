@@ -11,13 +11,14 @@ import yaml
 from botocore.client import BaseClient
 from botocore.exceptions import ClientError
 
-from backend.server import aws
+from backend.server import aws, evidence
 from web import assets
 
 
 class CloudTests(unittest.TestCase):
     def test_http_assets(self):
-        for path in ["/", "/config.js", "/night.css", "/night.js", "/frostfall.png"]:
+        for path in ["/", "/config.js", "/night.css", "/night.js", "/frostfall.png",
+                     "/trial.css", "/trial.js", "/display.js", "/cameras.png"]:
             response = assets.handler({"rawPath": path}, None)
             self.assertEqual(response["statusCode"], 200)
             self.assertLess(len(json.dumps(response)), 6 * 1024 * 1024)
@@ -61,6 +62,12 @@ class CloudTests(unittest.TestCase):
                 return {}
             if operation == "Converse":
                 prompts.append(args)
+                if "anonymous poll" in args["system"][0]["text"]:
+                    allowed = json.loads(args["messages"][0]["content"][0]["text"])["cues"]
+                    msg = json.dumps({"cue": next(iter(allowed))})
+                    return {"output": {"message": {"role": "assistant", "content": [{"text":msg}]}},
+                            "stopReason": "end_turn", "metrics": {"latencyMs": 1},
+                            "usage": {"inputTokens": 95, "outputTokens": 12, "totalTokens": 107}}
                 if "toolConfig" in args:
                     if len(args["messages"]) == 1:
                         msg = {"toolUse": {"toolUseId": "query", "name": "consult_evidence",
@@ -112,3 +119,21 @@ class CloudTests(unittest.TestCase):
             self.assertIn("lock register", pushes[-1]["reply"]["text"])
             self.assertNotIn(state["secret"], str(prompts))
             self.assertNotIn("unknown", str(prompts[-1]["messages"][-1]))
+            with patch.dict(os.environ, USE_BEDROCK="1"):
+                for action,fields in [
+                    ("deduce",{"choice":evidence.combine("key",room["case"]["acts"]["key"]["data"])}),
+                    ("next",{}),("predict",{"seat":0})]:
+                    event["body"]=json.dumps({"action":action, "code":state["code"],
+                                              "token":pushes[0]["token"],"round":0,**fields})
+                    aws.socket_handler(event,None)
+            self.assertEqual(pushes[-1]["state"]["caller"], "Bedrock · Strands")
+            self.assertEqual(calls.count("Converse"),4)
+            self.assertNotIn(state["secret"],str(prompts))
+            self.assertNotIn(state["screenKey"],str(prompts))
+            event["requestContext"]={**meta,"connectionId":"screen"}
+            event["body"]=json.dumps({"action":"watch","code":state["code"],"token":state["screenKey"]})
+            aws.socket_handler(event,None)
+            audience = next(row["state"] for row in pushes[-2:] if row["state"].get("audience"))
+            self.assertEqual(audience["phase"],"debate")
+            self.assertNotIn("private",audience)
+            self.assertNotIn(state["screenKey"],str(audience))

@@ -39,7 +39,7 @@ def fingerprint(token):
 
 def create(code, demo):
     return {"code": code, "phase": "lobby", "demo": demo, "host": 0, "players": [],
-            "mode": "detective", "polls": [],
+            "mode": "detective", "polls": [], "screenKey": secrets.token_urlsafe(24),
             "version": 0, "expires": int(time.time()) + 6 * 3600}
 
 
@@ -76,6 +76,20 @@ def active(room):
 
 def humans(room):
     return [i for i in active(room) if not room["players"][i]["bot"]]
+
+
+def reset_screen(room):
+    room.pop("screenConnection", None)
+    room["screenKey"] = secrets.token_urlsafe(24)
+
+
+def watch(room, msg, connection):
+    require(msg.get("token") == room["screenKey"], "This display link has expired.")
+    require(not any(p.get("connection") == connection for p in room["players"]),
+            "Open the display in its own tab.")
+    if msg["action"] == "screenPing":
+        require(room.get("screenConnection") == connection, "Display opened elsewhere.")
+    room["screenConnection"] = connection
 
 
 def start(room, make_case):
@@ -144,6 +158,8 @@ def check_interview(room, me, msg):
 def depart(room, seat):
     players = room["players"]
     require(type(seat) is int and seat in active(room), "Choose an active guest.")
+    if seat == room["host"]:
+        reset_screen(room)
     if room["phase"] == "lobby":
         if seat < room["host"]:
             room["host"] -= 1
@@ -174,14 +190,17 @@ def apply(room, me, msg, make_case):
     if action == "takeover":
         require(time.time() - players[room["host"]]["seen"] > TAKEOVER_SECONDS, "The host is still here.")
         room["host"] = me
+        reset_screen(room)
         return
     if action == "leave":
         require(phase != "curtain", "Ballots sealed. Wait for the reveal.")
         depart(room, me)
         return
-    if action in ("start", "next", "cover", "clock", "mode", "floor", "continue", "reveal"):
+    if action in ("start", "next", "cover", "clock", "mode", "floor", "continue", "reveal", "resetScreen"):
         require(room["host"] == me, "Only the host can do that.")
-    if action == "mode":
+    if action == "resetScreen":
+        reset_screen(room)
+    elif action == "mode":
         require(phase == "lobby" and msg.get("mode") in ("detective", "deception"), "Choose a mode before play.")
         room["mode"] = msg["mode"]
     elif action == "clock":
@@ -314,48 +333,56 @@ def honours(room, guilty):
     return results
 
 
-def view(room, me):
-    """Allowlist every field. Never serialize the room, even in the demo."""
+def view(room, me=None):
+    """No seat (me=None) is the read-only screen. Only build private data for a seat."""
     players = room["players"]
-    state = {k: room[k] for k in ("code", "version", "phase", "host", "demo", "mode")}
-    state["me"] = me
+    seat = me is not None
+    state = {k: room[k] for k in ("code", "version", "phase", "demo", "mode")}
     state["deadline"] = room.get("deadline", 0)
     state["started"] = room.get("started")
-    state["canTakeOver"] = time.time() - players[room["host"]]["seen"] > TAKEOVER_SECONDS
-    roster = state["players"] = [
-        {key: p[key] for key in ("name", "city", "away", "bot")} for p in players
-    ]
-    for i, p in enumerate(roster):
-        age = time.time() - players[i].get("seen", time.time())
-        p["presence"] = "absent" if age > TAKEOVER_SECONDS else "reconnecting" if age > 40 else "here"
-        if "introduced" in players[i]:
-            p["introduced"] = players[i]["introduced"]
+    if seat:
+        state.update(me=me, host=room["host"])
+        if me == room["host"]:
+            state.update(screenKey=room["screenKey"], screenOpen="screenConnection" in room)
+        state["canTakeOver"] = time.time() - players[room["host"]]["seen"] > TAKEOVER_SECONDS
+        roster = state["players"] = [
+            {key: p[key] for key in ("name", "city", "away", "bot")} for p in players
+        ]
+        for i, p in enumerate(roster):
+            age = time.time() - players[i].get("seen", time.time())
+            p["presence"] = "absent" if age > TAKEOVER_SECONDS else "reconnecting" if age > 40 else "here"
+            if "introduced" in players[i]:
+                p["introduced"] = players[i]["introduced"]
+    else:
+        state.update(audience=True, attending=len(active(room)), size=len(players),
+                     sealed=sum("vote" in players[i] for i in active(room)))
     if room["phase"] == "lobby":
         return state
     case = room["case"]
     state.update(trial.public_state(room, active(room)))
-    if room["phase"] == "poll" and "lean" in players[me]:
+    if seat and room["phase"] == "poll" and "lean" in players[me]:
         state["prediction"] = players[me]["lean"]
-    if room["phase"] == "debate":
+    if seat and room["phase"] == "debate":
         state["challenged"] = any(c["by"] == me for c in room["challenges"])
-    if room["mode"] == "deception":
+    if seat and room["mode"] == "deception":
         state["bluff"] = case["truth"]["culprit"] == me
     if "tip" in room:
         state["tip"] = room["tip"]
     state["director"] = case["director"]
     state["round"] = room["round"]
     order = suspect_order(case)
-    state["role"], state["job"], state["secret"] = character(case, me)
-    state["mission"] = MISSIONS[case["truth"]["cast"][me]]
-    state["completed"] = players[me].get("mission", False)
-    state["interviews"] = players[me].get("interviews", 0)
+    if seat:
+        state["role"], state["job"], state["secret"] = character(case, me)
+        state["mission"] = MISSIONS[case["truth"]["cast"][me]]
+        state["completed"] = players[me].get("mission", False)
+        state["interviews"] = players[me].get("interviews", 0)
+        state["private"] = []
+        for i, p in enumerate(roster):
+            p["voted"] = "vote" in players[i]
+            p["pending"] = 0
     state["suspects"] = [{"role": character(case, i)[0], "job": character(case, i)[1]} for i in order]
-    for i, p in enumerate(roster):
-        p["voted"] = "vote" in players[i]
-        p["pending"] = 0
 
     history = state["acts"] = []
-    state["private"] = []
     for index, step in enumerate(case["plan"][:room["round"] + 1]):
         key = step["trace"]
         act, info = case["acts"][key], SCENES[key]
@@ -369,7 +396,7 @@ def view(room, me):
                 published[str(public_id)] = card["allowed"]
                 if card["link"] is not None and unlocked:
                     links[card["link"]] = link_record(key, act, card)
-            elif index == room["round"]:
+            elif seat and index == room["round"]:
                 roster[card["owner"]]["pending"] += 1
                 if card["owner"] == me:
                     state["private"].append({"suspect": public_id,
@@ -399,21 +426,23 @@ def view(room, me):
             survivors = solve(len(players), [act])
             public["excluded"] = [i for i, seat in enumerate(order) if seat not in survivors]
         history.append(public)
-    if room["phase"] == "vote":
+    if seat and room["phase"] == "vote":
         state["awards"] = AWARDS
         if roster[me]["voted"]:
             state["myVote"] = order.index(players[me]["vote"])
             state["myFinal"] = players[me]["final"]
     if room["phase"] == "end":
         guilty = case["truth"]["culprit"]
-        state["honours"] = honours(room, guilty)
-        state["wishes"] = [{"seat": i, "text": p["wish"]} for i, p in enumerate(players) if p.get("wish")]
+        if seat:
+            state["honours"] = honours(room, guilty)
+            state["wishes"] = [{"seat": i, "text": p["wish"]} for i, p in enumerate(players) if p.get("wish")]
         votes = [players[i]["vote"] for i in active(room)]
         tally = [votes.count(i) for i in order]
-        state["verdict"] = {"culprit": order.index(guilty), "motive": character(case, guilty)[2],
+        state["verdict"] = {"culprit": order.index(guilty),
                             "correct": votes.count(guilty), "total": len(votes),
-                            "yourVote": order.index(players[me]["vote"]),
-                            "yourFinal": players[me]["final"],
                             "caught": votes.count(guilty) == max(tally) and tally.count(max(tally)) == 1,
                             "tally": tally}
+        if seat:
+            state["verdict"].update(motive=character(case, guilty)[2], yourVote=order.index(players[me]["vote"]),
+                                    yourFinal=players[me]["final"])
     return state

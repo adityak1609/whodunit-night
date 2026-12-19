@@ -32,6 +32,7 @@ def _handle(store, connection, raw, make_case):
     msg = json.loads(raw)
     require(isinstance(msg, dict) and isinstance(msg.get("action"), str), "Missing move.")
     action = msg["action"]
+    watching = action in ("watch", "screenPing")
     creating = action in ("create", "demo")
     token = None
     generated = {}
@@ -53,7 +54,14 @@ def _handle(store, connection, raw, make_case):
             require(room and room["expires"] > time.time(), "Room not found or expired.")
         previous_phase = room["phase"]
         former = [p["connection"] for p in room["players"] if p.get("connection")]
-        if creating or action == "join":
+        if room.get("screenConnection"):
+            former.append(room["screenConnection"])
+        if watching:
+            game.watch(room, msg, connection)
+            if not game.reveal_if_due(room) and action == "screenPing":
+                return {connection: {"ack": action, "state": game.view(room), "now": int(time.time()*1000)}}
+        elif creating or action == "join":
+            require(connection != room.get("screenConnection"), "Open a separate player tab.")
             if action == "demo":
                 msg.update(name="You", city="Delhi")
             me, token = game.join(room, msg, connection)
@@ -63,6 +71,7 @@ def _handle(store, connection, raw, make_case):
                 game.start(room, cached_case)
                 me = room["host"]
         else:
+            require(connection != room.get("screenConnection"), "The display is read-only.")
             me = game.authenticate(room, msg, connection)
             game.apply(room, me, msg, cached_case)
             game.reveal_if_due(room)
@@ -101,12 +110,16 @@ def _handle(store, connection, raw, make_case):
                              "remaining": 24 - room["players"][me]["interviews"]}}
 
     outbox = {}
+    quiet = action in ("ping", "screenPing") and previous_phase == room["phase"]
     for i in game.humans(room):
         cid = room["players"][i]["connection"]
-        if action == "ping" and cid != connection and previous_phase == room["phase"]:
+        if quiet and cid != connection:
             continue
         outbox[cid] = {"state": game.view(room, i), "now": int(time.time() * 1000)}
-    if action != "ping":
+    display = room.get("screenConnection")
+    if display and not quiet:
+        outbox[display] = {"state": game.view(room), "now": int(time.time() * 1000)}
+    if not quiet:
         for old in set(former) - set(outbox):
             outbox[old] = {"closed": True, "code": code}
     if token:

@@ -79,7 +79,7 @@ def share_all(page):
         expect(page.locator(".clue")).to_have_count(before - 1)
 
 
-def predict(pages, act):
+def predict(pages, act, screen=None):
     host = pages[0]
     for i, page in enumerate(pages):
         page.wait_for_selector(".poll")
@@ -91,6 +91,9 @@ def predict(pages, act):
     click(pages[-1],"challenge-menu")
     click(pages[-1],"challenge")
     expect(host.locator(".chair .tip")).to_contain_text("Challenge")
+    if screen:
+        expect(screen.locator(".chair .tip")).to_contain_text("Challenge")
+        no_overflow(screen)
     for page in pages:
         no_overflow(page)
     click(host,"continue")
@@ -121,6 +124,14 @@ def play(browser, origin):
 
     host = pages[0]
     expect(host.locator(".list li")).to_have_count(10)
+    click(host,"display")
+    with host.context.expect_page() as popup:
+        host.locator(".launch").click()
+    screen = popup.value
+    screen.on("pageerror", lambda err: errors.append(err))
+    expect(screen.locator(".big-code")).to_have_text(code)
+    assert "#" not in screen.url
+    click(host,"close")
     host.locator('[data-mode="deception"]').click()
     expect(pages[1].locator(".modes")).to_contain_text("Deception")
     click(host, "clock")
@@ -128,6 +139,10 @@ def play(browser, origin):
     expect(pages[1].locator(".clock-bar")).to_be_visible()
     click(host, "start")
     roles = [p.locator(".dossier h3").inner_text() for p in pages]
+    expect(screen.locator(".ledger")).to_be_visible()
+    expect(screen.locator(".dossier")).to_have_count(0)
+    screen.reload()
+    expect(screen.locator(".ledger")).to_be_visible()
     assert len(set(roles)) == 10
     click(host, "secret")
     click(host, "mission")
@@ -172,7 +187,8 @@ def play(browser, origin):
             link_records(host)
         click(host, "next")
         if act < 2:
-            predict(pages, act)
+            expect(screen.locator(".waiting")).to_be_visible()
+            predict(pages, act, screen)
     host.wait_for_selector(".voting")
     seal_theory(host)
     answer = deduce(host)
@@ -186,7 +202,16 @@ def play(browser, origin):
         page.locator('[data-action="select"]').nth(answer).click()
         click(page, "vote")
     host.wait_for_selector(".curtain")
+    expect(screen.locator(".curtain")).to_be_visible()
     click(host,"reveal")
+    expect(screen.locator(".finale h2")).to_have_text(host.locator(".result h2").inner_text())
+    expect(screen.locator(".trend")).to_be_visible()
+    no_overflow(screen)
+    click(host,"guests")
+    click(host,"display")
+    click(host,"resetScreen")
+    expect(screen.locator("h2")).to_contain_text("disconnected")
+    screen.close()
     for page in pages:
         expect(page.locator(".result")).to_contain_text("9 of 9")
         no_overflow(page)
@@ -226,7 +251,8 @@ def play(browser, origin):
     click(host, "secret")
     expect(host.locator(".villain")).to_contain_text("You killed Vale")
     assert not errors, errors
-    print("Passed ten browsers, reconnect, dropout, public deduction, vote, verdict and solo demo.")
+    print("Passed ten players, read-only display, reconnect, two-phone clock, dropout, tip, "
+          "two debates, private deduction, reveal, revocation and both solo modes.")
 
 
 if __name__ == "__main__":

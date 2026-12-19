@@ -2,6 +2,60 @@
 .trials,.modes>div,.defend,.advance {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .trials .alt {color:#fff2da;font-weight:500;font-size:14px}
 .trials .alt:before {content:"";height:16px;width:1px;background:#ffdfa866;margin-right:4px}
+.display-option,.invite .clock-button {margin-top:12px}
+#modal .launch {display:flex;align-items:center;justify-content:center;gap:12px;text-decoration:none;margin:18px 0 12px}
+#modal .launch:focus-visible {outline:3px solid var(--gold);outline-offset:4px}
+#modal .launch~small {margin:18px 0 12px}
+.audience .brand {cursor:default}
+.audience .landscape {background-image:linear-gradient(92deg,#03111ff2 6%,#08192ac4 48%,#08172d21 90%),url(/frostfall.png)}
+.audience main {max-width:1510px;padding:clamp(16px,3vh,36px) 5vw}
+.audience .viewer-label {color:var(--gold);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.screen-intro {padding:6vh 3vw}
+.screen-intro p,.news>p,.waiting p {font-size:clamp(18px,1.45vw,25px)}
+.big-code {display:block;letter-spacing:.16em;color:var(--gold);font-size:clamp(36px,6vw,72px);font-variant-numeric:tabular-nums}
+.public-case {display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:clamp(20px,5vw,80px);min-height:68svh}
+.public-case>section {min-width:0}
+.news h2 {margin:16px 0 24px;font-size:clamp(44px,4vw,76px);text-wrap:balance}
+.news .prompt {font:italic 500 clamp(17px,1.52vw,28px)/1.36 var(--serif);padding:0 0 0 20px;border-left:2px solid var(--gold)}
+.news .prompt strong:first-child {display:block;font:600 15px DM,Arial,sans-serif;color:var(--gold);margin:6px 0 10px}
+.news .prompt strong:first-child+br {display:none}
+.news .archived {font-size:16px;margin-top:16px;color:#c0ffe3}
+.news .question {color:var(--gold);font-weight:550}
+.ledger {padding:clamp(14px,2vw,30px);background:linear-gradient(155deg,#12283ff5,#06182af5)}
+.ledger table {margin-top:14px;width:100%;table-layout:fixed}
+.ledger td,.ledger th {padding:clamp(5px,1vh,12px) 6px;font-size:clamp(13px,1.15vw,20px);line-height:1.25;overflow-wrap:anywhere}
+.ledger th:first-child {width:28%}
+.ledger tr.criterion td {color:var(--gold);font-weight:700}
+.audience .tribunal {max-width:1120px}
+.audience .debate-grid>.panel {background-color:#0b1c30}
+.audience .ranks>div {font-size:clamp(14px,1.3vw,21px);grid-template-columns:1.3fr 1.4fr 1fr}
+.audience .chair h3 {font-size:clamp(32px,4vw,62px)}
+.audience .chair p,.audience .tip {font-size:clamp(16px,1.6vw,24px)}
+.audience .waiting,.audience .curtain {margin:6vh auto;padding:48px 20px;background:#051727dd;border-radius:22px}
+.audience .proof-line {display:flex;gap:12px;align-items:center;margin:18px 0;font-size:clamp(15px,1.22vw,21px)}
+.proof-line .icon {color:var(--gold)}
+.audience .trend>div:not(.kicker) {font-size:clamp(15px,1.3vw,22px)}
+@media(max-width:950px){
+  .public-case {grid-template-columns:minmax(0,1fr)}
+  .public-case .pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .audience .viewer-label {display:none}
+  .audience .waiting,.audience .curtain {padding:24px 12px}
+}
+@media(min-width:761px) and (max-height:900px){
+  .game .lobby-grid {margin-top:0}
+  .game .invite {padding-top:25px;padding-bottom:24px}
+  .invite .room-code {margin:12px 0}
+  .invite .start {margin-top:16px;padding-top:14px}
+  .invite .modes {margin-top:14px}
+  .invite .display-option,.invite .clock-button {margin-top:6px}
+  .lobby-grid .list li {padding-block:7px}
+}
+@media(max-width:475px){
+  .public-case .pair {grid-template-columns:1fr}
+  .ledger td,.ledger th {font-size:12px;padding:8px 2px}
+  .audience .ranks>div {grid-template-columns:98px 1fr 75px}
+  .audience .brand {font-size:0;gap:0}
+}
 .modes {margin:22px auto 0;max-width:380px}
 .modes>div {display:flex;border:1px solid #d4ae7273;border-radius:10px;background:#061421;padding:4px;gap:4px}
 .modes button {flex:1;min-height:38px;border-radius:7px;font-weight:650}
