@@ -64,7 +64,7 @@ function displayScene(){
   return `<div class="public-case"><section class="news">
     <div class="kicker">Act ${roundNames[state.round]} · ${received}/${state.size} observations</div>
     <h2>${esc(act.title)}</h2>
-    ${focusLine(act)}
+    ${focusLine(act)}${roomMap(true)}${rumours()}
     <div class="pair">${act.links.map((record,i)=>record?`<article><strong>${esc(record.title)}</strong><p>${esc(record.text)}</p></article>`:
       `<article class="missing">${icon("lock")} Record ${i+1} sealed</article>`).join("")}</div>
     <p class="question">${esc(act.explanation || act.question)}</p>${tipBanner()}
@@ -75,7 +75,7 @@ function displayBody(){
   const s=state;
   switch (s.phase) {
     case "lobby": return `<section class="screen-intro">
-      <div class="kicker">Frostfall Hotel · New Year’s Eve</div>
+      <div class="kicker">${esc(s.place.name)} · New Year’s Eve</div>
       <h1>Whodunit<br><em>Night</em></h1>
       <p>Join on your phone</p><strong class="big-code">${s.code}</strong>
       <p>${s.attending} of 11 guests · ${modeNames[s.mode]} mode</p></section>`;

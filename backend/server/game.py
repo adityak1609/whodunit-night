@@ -4,7 +4,8 @@ import hashlib
 import secrets
 import time
 
-from . import trial
+from . import trial, explore, playtest
+from .venues import VENUES
 
 from .director import BEATS
 from .evidence import SCENES, clock, combine, explanation
@@ -39,7 +40,7 @@ def fingerprint(token):
 
 def create(code, demo):
     return {"code": code, "phase": "lobby", "demo": demo, "host": 0, "players": [],
-            "mode": "detective", "polls": [], "screenKey": secrets.token_urlsafe(24),
+            "mode": "detective", "venue":"hotel", "polls": [], "screenKey": secrets.token_urlsafe(24),
             "version": 0, "expires": int(time.time()) + 6 * 3600}
 
 
@@ -92,11 +93,17 @@ def watch(room, msg, connection):
     room["screenConnection"] = connection
 
 
+def venue_choice(room, key):
+    require(room["phase"]=="lobby" and isinstance(key,str) and key in VENUES, "Choose a case before play.")
+    room["venue"]=key
+
+
 def start(room, make_case):
     size = len(room["players"])
     require(room["phase"] == "lobby" and size >= MIN_PLAYERS, "Gather at least four guests first.")
-    case = make_case(size)
+    case = make_case(size,room["venue"])
     verify(case)
+    require(case["truth"]["venue"] == room["venue"], "Case changed. Try again.")
     require(len(case["truth"]["cast"]) == size, "The guest list changed. Try again.")
     if room["demo"] and room["mode"] == "deception":
         # Let the solo player rehearse bluffing without altering the verified case.
@@ -104,6 +111,7 @@ def start(room, make_case):
         players = room["players"]
         players[0], players[seat] = players[seat], players[0]
     room.update(phase="play", case=case, round=0, started=int(time.time()))
+    explore.setup(room)
 
 
 def act_now(room):
@@ -168,6 +176,7 @@ def depart(room, seat):
         players.pop(seat)
         return
     p = players[seat]
+    explore.depart(room,seat)
     p["away"] = True
     p.pop("connection", None)
     p.pop("digest", None)
@@ -196,9 +205,15 @@ def apply(room, me, msg, make_case):
         require(phase != "curtain", "Ballots sealed. Wait for the reveal.")
         depart(room, me)
         return
-    if action in ("start", "next", "cover", "clock", "mode", "floor", "continue", "reveal", "resetScreen"):
+    if action in ("start", "next", "cover", "clock", "mode", "floor", "continue", "reveal", "resetScreen","venue"):
         require(room["host"] == me, "Only the host can do that.")
-    if action == "resetScreen":
+    if action in ("study","feedback","react","withdraw"):
+        playtest.move(room,me,msg,require)
+    elif action in ("inspect","unlock","offer","answerPact","ability"):
+        explore.move(room,me,msg,require)
+    elif action == "venue":
+        venue_choice(room,msg.get("venue"))
+    elif action == "resetScreen":
         reset_screen(room)
     elif action == "mode":
         require(phase == "lobby" and msg.get("mode") in ("detective", "deception"), "Choose a mode before play.")
@@ -330,6 +345,9 @@ def honours(room, guilty):
     completed = [i for i in voters if players[i].get("mission")]
     if completed:
         results.append({"title": "Mission accomplished", "winners": completed})
+    best=max((players[i]["finds"] for i in voters),default=0)
+    if best:
+        results.append({"title":"Master explorer","winners":[i for i in voters if players[i]["finds"]==best]})
     return results
 
 
@@ -337,7 +355,9 @@ def view(room, me=None):
     """No seat (me=None) is the read-only screen. Only build private data for a seat."""
     players = room["players"]
     seat = me is not None
-    state = {k: room[k] for k in ("code", "version", "phase", "demo", "mode")}
+    state = {k: room[k] for k in ("code", "version", "phase", "demo", "mode","venue")}
+    venue=VENUES[room["venue"]]
+    state["place"]={k:venue[k] for k in ("name","rooms","intro","story")}
     state["deadline"] = room.get("deadline", 0)
     state["started"] = room.get("started")
     if seat:
@@ -356,9 +376,11 @@ def view(room, me=None):
     else:
         state.update(audience=True, attending=len(active(room)), size=len(players),
                      sealed=sum("vote" in players[i] for i in active(room)))
+    playtest.project(state,room,me)
     if room["phase"] == "lobby":
         return state
     case = room["case"]
+    explore.project(state,room,me)
     state.update(trial.public_state(room, active(room)))
     if seat and room["phase"] == "poll" and "lean" in players[me]:
         state["prediction"] = players[me]["lean"]
@@ -374,6 +396,8 @@ def view(room, me=None):
     if seat:
         state["role"], state["job"], state["secret"] = character(case, me)
         state["mission"] = MISSIONS[case["truth"]["cast"][me]]
+        if room["venue"]!="hotel" and case["truth"]["cast"][me] in (3,4,6,9):
+            state["mission"]="Get two guests to explain the same piece of evidence in different ways."
         state["completed"] = players[me].get("mission", False)
         state["interviews"] = players[me].get("interviews", 0)
         state["private"] = []

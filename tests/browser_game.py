@@ -22,7 +22,22 @@ def link_answer(page):
     page.wait_for_selector(".choices")
     first, second = page.locator(".pair article p").all_text_contents()
     choices = page.locator(".choices button").all_text_contents()
-    if "Fox" in choices:
+    if "Amber" in choices:
+        first_light=next(v for v in choices if v in first)
+        answer=choices[(choices.index(first_light)+int(second[-1]))%3]
+    elif "HLH" in choices:
+        answer=next(v for v in choices if v[0]==first[-2] and
+                    sum(a!=b for a,b in zip(v,v[1:]))==int(second[-1]))
+    elif "6 kg" in choices:
+        answer=str(int(re.search(r"\d+",first).group())-int(re.search(r"\d+",second).group()))+" kg"
+    elif "Bar 2" in choices:
+        answer=first.split()[-1]+" "+second[-1]
+    elif "Violet" in choices:
+        dyes={first.split()[-1],second.split()[-1]}
+        answer="Orange" if "Blue" not in dyes else "Green" if "Red" not in dyes else "Violet"
+    elif "Pine" in choices:
+        answer=next(v for v in choices if v in first and v in second)
+    elif "Fox" in choices:
         patterns = re.findall("Fox|Owl|Stag", second)
         left = "left" in first
         if "right to left" in second:

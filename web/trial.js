@@ -108,7 +108,7 @@ function debate(publicScreen=false){
       </article>
       <article class="panel chair">${floorPanel(publicScreen)}</article>
     </div>
-    ${publicScreen ? "" : `<div class="advance">${button("file","My private file","link")}
+    ${rumours()}${publicScreen ? "" : `${reactions()}<div class="advance">${button("file","My private file","link")}${powerButton()}
       ${host() ? button("continue", (state.round===1?"Unseal the last evidence":"Begin Act II")+icon("arrow"),"btn primary") :
       "<small>Waiting for the host to continue</small>"}</div>
       ${board()}`}</section>`;
@@ -124,7 +124,7 @@ function finalTest(){
   return `<article class="panel last-test">
     <div class="kicker">${icon("lock")} Private deduction · ${esc(act.title)}</div>
     <div class="pair">${act.links.map(({title,text})=>`<article><strong>${esc(title)}</strong><p>${esc(text)}</p></article>`).join("")}</div>
-    <strong>${esc(act.question)}</strong>
+    <p>${esc(act.trace)}</p>${listenNotes(act)}<strong>${esc(act.question)}</strong>
     <div class="choices">${act.choices.map(value=>button("theory",esc(value),"btn secondary",`data-value="${esc(value)}" aria-pressed="${choice===value}" ${me().voted?"disabled":""}`)).join("")}</div>
     <small>${choice ? "Your selection appears on your board. It won’t be checked until the reveal." : "Choose privately, then use your board to accuse a guest."}</small></article>`;
 }

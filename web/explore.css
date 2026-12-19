@@ -1,0 +1,55 @@
+/* Interactive winter locations */
+body[data-venue=express] {--scene:url(/scene-express.png)}
+body[data-venue=lodge] {--scene:url(/scene-lodge.png)}
+body[data-venue=express] .landscape,body[data-venue=lodge] .landscape {background-image:linear-gradient(105deg,#031020f2,#08182d9e),var(--scene)}
+.game .story {background:linear-gradient(145deg,#142d43f5,#08182bf0)}
+.venues,.pin-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.venues {margin:18px 0 8px}
+.venues button {padding:4px;display:block;border:1px solid #bbd8f144;background:#071626;border-radius:10px;font-size:13px;line-height:1.3}
+.venues button[aria-pressed=true],.venues button:hover {color:var(--gold);border-color:var(--gold)}
+.venues img {width:100%;display:block;border-radius:6px;aspect-ratio:16/9;object-fit:cover}
+.venues span {display:block;padding:7px 0 4px}
+#modal:has(.venues) {width:min(90vw,760px)}
+#modal .venues button {font-size:16px}
+.atlas {margin:16px 0}
+.atlas>.row {color:var(--gold);margin-bottom:7px;font-size:14px}
+.cutaway,.zoom {position:relative;overflow:hidden;border:1px solid #e8bd786e;border-radius:12px;background:#0d2134}
+.cutaway>img {display:block;width:100%;aspect-ratio:2.3;object-fit:cover;object-position:center 65%}
+.pin-row {position:absolute;inset:0;gap:0}
+.pin-row button {display:flex;flex-direction:column;gap:6px;justify-content:flex-end;padding:0 3px 10px;background:linear-gradient(transparent 60%,#00101ee6)}
+.pin-row button:hover:not(:disabled) {background:#fff0b921}
+.pin-row b {font-size:16px;border-radius:50%;background:#0a2038ed;border:2px solid var(--gold);color:var(--gold);width:34px;height:34px;display:grid;place-items:center;box-shadow:0 0 0 4px #07182d79}
+.pin-row .open b {background:#195344;border-color:#b1ebca;color:white}
+.pin-row span {color:#fff5df;background:#051322e8;border-radius:7px;padding:4px 8px;font-size:13px;font-weight:600}
+.pin-row button:focus-visible {outline-offset:-4px}
+.zoom {height:184px;margin-bottom:16px}
+.zoom img {width:300%;height:100%;object-fit:cover;object-position:center 64%}
+.zoom.r1 img {transform:translateX(-33.333%)}
+.zoom.r2 img {transform:translateX(-66.666%)}
+.zoom+h3 {font-size:23px;margin-bottom:6px}
+.contract {margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
+.contract p,.contract small,.last-test p,.last-test .tabs,.deduction .tabs,.survey .btn,#modal .btn.wide {margin:12px 0}
+.react {border-top:1px solid var(--line);padding-top:12px;margin-top:14px;display:flex;flex-wrap:wrap;gap:6px}
+.react small {width:100%;margin-bottom:4px}
+.react button:not(.link) {font-size:13px;border-radius:18px;background:#253953;color:var(--cream);padding:8px 11px}
+.react button[aria-pressed=true] {background:var(--gold);color:var(--ink)}
+.consent {display:flex;align-items:center;gap:10px}
+.consent input {width:20px;min-height:20px;flex:none}
+.audience .atlas {max-width:440px}
+.audience .pin-row button {opacity:1}
+.audience .pin-row b {width:26px;height:26px}
+.audience .cutaway>img {aspect-ratio:3}
+@media(max-width:760px){
+  .trials {justify-content:center;margin-top:14px;gap:6px 12px}
+  .trials .demo {margin:0}
+  .pin-row span {font-size:11px;padding:4px}
+  .pin-row b {width:28px;height:28px;font-size:14px}
+  .cutaway>img {aspect-ratio:1.85}
+  #modal .venues {grid-template-columns:1fr}
+  #modal .venues button {display:flex;justify-content:flex-start;gap:14px;text-align:left}
+  #modal .venues img {width:40%}
+  .venues button {font-size:12px}
+  .venues {gap:4px}
+  .zoom {height:148px}
+}
+@media(max-width:390px){.venues span {font-size:11px}.pin-row span {font-size:10px;padding:3px}}

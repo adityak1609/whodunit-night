@@ -1,10 +1,13 @@
 """Each scene has two independent records and one observation per suspect."""
 
+from .venues import EXTRA, answer, build_extra, extra_explanation, extra_readings, valid_extra
+
 AXES = ["photo", "mask", "key"]
 MASKS = ["Fox", "Owl", "Stag"]
 KEYS = ["Sun", "Moon", "Star"]
 DOORS = ["Library", "Atrium", "Gallery"]
 SCENES = {
+    **EXTRA,
     "photo": {
         "title": "The missing minutes",
         "trace": "Vale died in the ballroom. The garden and lobby cameras caught several guests outside it. Only a photo taken at the instant of the attack proves an alibi.",
@@ -35,7 +38,9 @@ SCENES = {
 }
 
 
-def build_records(rng):
+def build_records(rng, axes=AXES):
+    if axes != AXES:
+        return {k:build_extra(k,rng) for k in axes}
     return {
         "photo": {"minute": rng.choice([1439, 0]), "slow": rng.choice([2, 3])},
         "mask": {"reflected": rng.choice(["left", "right"]), "rack": rng.sample(MASKS, 3)},
@@ -44,6 +49,8 @@ def build_records(rng):
 
 
 def validate_records(key, data):
+    if key in EXTRA:
+        return valid_extra(key,data)
     if key == "photo":
         return data["minute"] in (1439, 0) and data["slow"] in (2, 3)
     if key == "mask":
@@ -57,6 +64,8 @@ def clock(minute):
 
 
 def combine(key, data):
+    if key in EXTRA:
+        return answer(key,data)
     if key == "photo":
         return clock(data["minute"] - data["slow"])
     if key == "mask":
@@ -81,6 +90,8 @@ def matches(key, value, answer):
 
 def readings(key, data, archive=False):
     """Alternative documents carry the same rule without the witness statement."""
+    if key in EXTRA:
+        return extra_readings(key,data,archive)
     if key == "photo":
         delay, at = data["slow"], clock(data["minute"])
         return [
@@ -109,6 +120,8 @@ def readings(key, data, archive=False):
 
 
 def explanation(key, data):
+    if key in EXTRA:
+        return extra_explanation(key,data)
     answer = combine(key, data)
     if key == "photo":
         return (f"At {clock(data['minute'])} the cameras read {answer}. "

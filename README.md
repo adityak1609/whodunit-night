@@ -20,6 +20,26 @@ For a real party, choose **Host a game** and share the six-character code with 4
 
 The default server binds to this computer. For a trusted Wi-Fi rehearsal, run `python run.py --host 0.0.0.0` and open the computer’s LAN address on all devices, including the host, so the invite link uses that address. Local HTTP is unencrypted. Use the deployed HTTPS site for separate cities. Local rooms live in memory until the process stops or the six-hour session expires.
 
+## Three winter mysteries
+
+Use **Explore 3 cases** for a solo investigation, or choose the location in the multiplayer lobby before starting. The recorded walkthrough shows the earlier Frostfall Hotel version.
+
+| Setting | Evidence |
+| --- | --- |
+| Frostfall Hotel | Synchronize two cameras, reverse a reflection and trace a key. |
+| Aurora Express | Follow the signal, identify a three-note door chime and weigh a parcel. Tap a chime to hear it or read H for high and L for low. |
+| Lantern Lodge | Match a boot print, mix candle pigments and find the one pass valid at two lift gates. |
+
+Tap any of the three rooms on the illustrated map. Search an object and solve its lock to earn an extra ability charge and uncover shared background and a hint. The map is optional. The original evidence remains authoritative.
+
+Open **Ability & secret pact** on your phone. Each of the 11 professions has a different action. Spend a charge once per act when its conditions are met. You can offer your connection a secret pact. Keeping it gives each side a charge. Exposing it earns the recipient two charges and publishes a fictional scandal. This never posts anyone’s motive or private cards. Witnesses can follow up on a previous verified statement and discuss discoveries from the map.
+
+## Run a human playtest
+
+On a trusted network, start the server with `python run.py --host 0.0.0.0` and use the host computer’s LAN address. Keep the invitation within your group. For separate cities use a deployed HTTPS site. Choose **Enable playtest** before starting. Invite 6–10 people, let them start without coaching and ask one to leave during Act II. Test reconnect first, then cover their seat if they are leaving permanently.
+
+Players can voluntarily mark one reaction per act and rate fun, clarity and willingness to play again after the reveal. A quote needs separate permission for demo use. No voice or video is captured. The host can download a JSON report after three responses. It omits names, seat identifiers and individual votes. Players can withdraw before leaving. Previously downloaded reports are outside the game’s control. Local rooms expire after six hours, or when the server stops.
+
 ## One party, two ways to play
 
 **Detective** is the default. Everyone learns the culprit at the reveal. In **Deception**, the murderer knows from the start and can bluff on the call. They can also highlight any one published observation anonymously, including their own. The table catches the murderer only if they alone receive the most final votes. A tie lets them escape.
@@ -49,7 +69,7 @@ If someone leaves, an unshared exact statement is retired. Suppose the killer wo
 
 | Component | Job |
 | --- | --- |
-| [Step Functions Express](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-statemachines.html) | Runs the four preparation steps synchronously. Only a draft identifier and party size pass between tasks. |
+| [Step Functions Express](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-statemachines.html) | Receives the venue, draft identifier and party size. After truth generation only the draft identifier and size pass between tasks. |
 | [Strands Agents](https://strandsagents.com/latest/documentation/docs/user-guide/concepts/model-providers/amazon-bedrock/) and [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-micro.html) | Nova Micro plans the order, spotlight guests and questions. A separate witness agent can consult shared evidence for the selected act. The server only renders validated lines. Neither agent is given the hidden solution. |
 | [Amazon Polly](https://docs.aws.amazon.com/polly/latest/dg/API_SynthesizeSpeech.html) | Synthesizes a fixed set of narration clips. The browser can use its own voice when Polly is unavailable. |
 | Lambda | Runs the workflow steps, handles room commands and serves the bundled site through an HTTP API. The game and writer use separate roles. |
@@ -78,8 +98,11 @@ To try the cloud director and interviews locally with a configured AWS identity,
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m tests.browser_game
+.\.venv\Scripts\python.exe -m tests.browser_winter
 ```
 
 The browser test uses installed Chrome. The suite covers 800 generated cases, all 6,000 single-seat departures in those cases, multiple departures, a departing culprit, forged moves, private views, reconnects, votes, display revocation and invalid director output. It exercises the actual Strands SDK and Lambda code with stubbed AWS requests. The Chrome test uses ten isolated player sessions plus the shared screen, solves the clock with two phones, challenges a suspect, casts private ballots, checks the synchronized verdict and tries both solo modes. These are local checks. Live AWS deployment, model calls, cloud narration and human playtesting are still unverified.
 
-The hotel and camera illustrations were generated for this project. Local font licenses are included for [DM Sans](web/DM-Sans-LICENSE.txt) and [Playfair Display](web/Playfair-LICENSE.txt).
+Additional tests cover 400 train and lodge cases and 3,000 single departures, bringing the total to 1,200 cases and 9,000 single departures. Browser feedback checks use synthetic responses in a disposable local room.
+
+The hotel, camera and three cutaway illustrations were generated for this project. Local font licenses are included for [DM Sans](web/DM-Sans-LICENSE.txt) and [Playfair Display](web/Playfair-LICENSE.txt).

@@ -82,7 +82,7 @@ function announce() {
   if (!sound) return;
   const token = voiceToken;
   const phase = state?.phase;
-  const clips = phase === "play" ? [...(state.round === 0 ? ["intro"] : []),state.acts.at(-1).key] :
+  const clips = phase === "play" ? [...(state.round === 0 ? [state.venue==="hotel" ? "intro":state.venue] : []),state.acts.at(-1).key] :
     phase === "end" ? [state.suspects[state.verdict.culprit].role.replaceAll(" ","-")] :
     phase === "debate" ? [state.cue] :
     ["vote", "poll", "curtain"].includes(phase) ? [phase] : ["arrival"];
@@ -100,7 +100,7 @@ function announce() {
           note(root*1.5,i*1.26+offset,.58,.019);
         }
       });
-    } else if (clips[0] === "intro") {
+    } else if (["intro","express","lodge"].includes(clips[0])) {
       note(59,0,.48,.19); storm(); bells();
       document.body.classList.remove("blackout");
       requestAnimationFrame(()=>document.body.classList.add("blackout"));
@@ -190,7 +190,7 @@ async function drawPostcard() {
   const c=$("#postcard");
   if (!c) return;
   const guests=state.players, ctx=c.getContext("2d");
-  const scene = new Image();scene.src="/frostfall.png";
+  const scene = new Image();scene.src=state.venue==="hotel"?"/frostfall.png":"/scene-"+state.venue+".png";
   await Promise.all([scene.decode(),document.fonts.ready]);
   if(!c.isConnected) return;
   ctx.drawImage(scene,0,0,1440,810);
@@ -198,7 +198,7 @@ async function drawPostcard() {
   shade.addColorStop(0,"#05142518");shade.addColorStop(1,"#061423");
   ctx.fillStyle=shade;ctx.fillRect(0,0,1440,960);
   ctx.strokeStyle="#f3cc86";ctx.lineWidth=2;ctx.strokeRect(26,26,1388,908);
-  ctx.fillStyle="#f3cc86";ctx.font="bold 24px DM";ctx.fillText("NEW YEAR’S EVE    ✦    FROSTFALL HOTEL",85,116);
+  ctx.fillStyle="#f3cc86";ctx.font="bold 24px DM";ctx.fillText("NEW YEAR’S EVE    ✦    "+state.place.name.toUpperCase(),85,116);
   ctx.fillStyle="#fff4da";ctx.font="600 104px Playfair";ctx.fillText("Whodunit",80,250);
   ctx.fillStyle="#f3cc86";ctx.font="italic 99px Playfair";ctx.fillText("Night",80,353);
   ctx.font="26px DM";ctx.fillStyle="#fff4da";

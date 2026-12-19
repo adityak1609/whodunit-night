@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Whodunit Night - Frostfall Hotel NYE mystery (us-east-1)
+Description: Whodunit Night - Winter mystery party (us-east-1)
 Globals:
   Function:
     Runtime: python3.12
@@ -82,7 +82,7 @@ Resources:
           ChooseHiddenTruth:
             Type: Task
             Resource: !GetAtt Writer.Arn
-            Parameters: {step: truth, 'draft.$': '$.draft', 'size.$': '$.size'}
+            Parameters: {step: truth, 'draft.$': '$.draft', 'size.$': '$.size', 'venue.$': '$.venue'}
             Next: DeriveObservations
           DeriveObservations:
             Type: Task

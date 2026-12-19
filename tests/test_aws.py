@@ -18,7 +18,8 @@ from web import assets
 class CloudTests(unittest.TestCase):
     def test_http_assets(self):
         for path in ["/", "/config.js", "/night.css", "/night.js", "/frostfall.png",
-                     "/trial.css", "/trial.js", "/display.js", "/cameras.png"]:
+                     "/trial.css", "/trial.js", "/display.js", "/cameras.png", "/explore.js", "/explore.css",
+                     "/scene-hotel.png", "/scene-express.png", "/scene-lodge.png"]:
             response = assets.handler({"rawPath": path}, None)
             self.assertEqual(response["statusCode"], 200)
             self.assertLess(len(json.dumps(response)), 6 * 1024 * 1024)
@@ -40,7 +41,7 @@ class CloudTests(unittest.TestCase):
                 current = states["StartAt"]
                 while True:
                     step = states["States"][current]
-                    self.assertEqual(set(payload), {"draft", "size"})
+                    self.assertEqual(set(payload), {"draft", "size", "venue"} if current == states["StartAt"] else {"draft", "size"})
                     payload = aws.writer({**payload, "step": step["Parameters"]["step"]}, None)
                     self.assertEqual(set(payload), {"draft", "size"})
                     if "Next" not in step:

@@ -5,6 +5,7 @@ from copy import deepcopy
 from itertools import product
 
 from .evidence import AXES, SCENES, build_records, combine, matches, options, readings, validate_records
+from .venues import VENUES
 
 # Name, public occupation, private stake. The stake is a reason to lie, not proof of guilt.
 CAST = [
@@ -37,13 +38,14 @@ MISSIONS = [
 ]
 
 
-def make_truth(size, rng=None):
+def make_truth(size, rng=None, venue="hotel"):
     if not MIN_PLAYERS <= size <= MAX_PLAYERS:
         raise ValueError("Unsupported number of guests")
     rng = rng or secrets.SystemRandom()
     cast = rng.sample(range(len(CAST)), size)
     culprit = rng.randrange(size)
-    records = build_records(rng)
+    axes = VENUES[venue]["axes"]
+    records = build_records(rng, axes)
     # Plant a different near miss for each deduction. Distribute other
     # candidates over inconsistent pairs so the first act cannot solve it.
     patterns = [(False, True, True), (True, False, True), (True, True, False)]
@@ -53,7 +55,7 @@ def make_truth(size, rng=None):
     rng.shuffle(patterns)
     patterns.insert(culprit, (True, True, True))
     profiles = [{} for _ in range(size)]
-    for key, buckets in zip(AXES, zip(*patterns)):
+    for key, buckets in zip(axes, zip(*patterns)):
         answer = combine(key, records[key])
         # Every offered timestamp must actually occur, even at a four-seat table.
         # A photograph at a different time cannot establish an alibi.
@@ -67,7 +69,7 @@ def make_truth(size, rng=None):
             if i in timing:
                 choices = [v for v in choices if v.endswith(timing[i])]
             profile[key] = rng.choice(choices)
-    return {"culprit": culprit, "cast": cast, "profiles": profiles, "records": records}
+    return {"culprit": culprit, "cast": cast, "profiles": profiles, "records": records, "venue":venue}
 
 
 def derive(truth, rng=None):
@@ -76,7 +78,7 @@ def derive(truth, rng=None):
     acts = {}
     rota = list(range(len(profiles)))
     rng.shuffle(rota)
-    for number, key in enumerate(AXES):
+    for number, key in enumerate(VENUES[truth["venue"]]["axes"]):
         data = truth["records"][key]
         answer = combine(key, data)
         leads = [rota[(2 * number + offset) % len(rota)] for offset in (0, 1)]
@@ -122,7 +124,9 @@ def verify(case):
     profiles = truth["profiles"]
     size = len(profiles)
     seats = set(range(size))
-    if set(acts) != set(AXES) or len(set(truth["cast"])) != size:
+    venue = VENUES.get(truth.get("venue"))
+    if (not venue or set(acts) != set(venue["axes"]) or set(acts) != set(truth["records"])
+            or len(set(truth["cast"])) != size):
         raise ValueError("Incomplete case")
     for key, act in acts.items():
         cards = act["cards"]
@@ -168,6 +172,8 @@ def character(case, seat):
 
 def describe(case, key, card):
     name = character(case, card["suspect"])[0]
+    if key not in AXES:
+        return f"{name} · {SCENES[key]['unit']} · " + " or ".join(card["allowed"])
     if card.get("archive"):
         subject = {"mask": "mask order", "key": "key slip", "photo": "camera sighting"}[key]
         return f"A damaged {subject} for {name} leaves two possibilities — " + " or ".join(card["allowed"]) + "."

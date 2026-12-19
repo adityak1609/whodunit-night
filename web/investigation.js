@@ -1,6 +1,12 @@
 "use strict";
 
 const staff = {
+  signal: ["Ida","Engineer","What was the starting light?","How many pulses?"],
+  chime: ["Louis","Pianist","What was the first note?","How many changes?"],
+  cargo: ["Emil","Baggage porter","How heavy was the loaded trunk?","What was its empty weight?"],
+  tread: ["June","Ski guide","What is the toe shape?","How many studs?"],
+  wax: ["Sana","Chandler","Which base pigment?","What was on the wick?"],
+  lift: ["Ed","Lift operator","Which passes at the summit?","Which passes at the valley?"],
   photo: ["Alma", "Night porter", "Are the camera clocks accurate?", "When did Vale die?"],
   mask: ["Ren", "Mask maker", "What did the mirror show?", "How was the rack arranged?"],
   key: ["Sol", "Locksmith", "Which door was locked?", "What does the lock register say?"]
@@ -19,7 +25,7 @@ function evidenceIcon(key) {
     mask: '<path d="M2 6q5-2 10 2 5-4 10-2 0 9-5 11-3 1-5-2-2 3-5 2Q2 15 2 6Z"/><path d="m6 10 3 2m9-2-3 2"/>',
     key: symbols.key
   }[key];
-  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${path||symbols.book}</svg>`;
 }
 function exhibit(card) {
   const act = state.acts.at(-1), subject = state.suspects[card.suspect].role;
@@ -31,9 +37,9 @@ function exhibit(card) {
       <span>${esc(location)} · ${esc(time)}</span></div>
       <figcaption>Identified as ${esc(subject)}</figcaption></figure>`;
   }
-  return `<div class="slip ${act.key}"><b>Frostfall · 31 Dec</b>
+  return `<div class="slip ${act.key}"><b>${esc(state.place.name)} · 31 Dec</b>
       <div><span>Issued to</span><strong>${esc(subject)}</strong></div>
-      <div><span>${act.key==="key"?"Key stamp":"Mask pattern"}</span><strong>${esc(value)}</strong></div></div>`;
+      <div><span>${esc(act.unit)}</span><strong>${esc(value)}</strong></div></div>`;
 }
 function clockLock(card) {
   const {name, field, choices} = card.sync;
@@ -47,6 +53,7 @@ function deduction(act) {
   const available = act.links.every(Boolean);
   return `<section class="panel deduction">
     <div class="row"><h3>Connect the records</h3><small>${act.links.filter(Boolean).length} / 2</small></div>
+    ${listenNotes(act)}
     <div class="pair">${act.links.map((record, i) => record ?
       `<article><strong>${esc(record.title)}</strong><p>${esc(record.text)}</p></article>` :
       `<article class="missing">${icon("lock")}Record ${i+1} is still sealed</article>`).join("")}</div>
@@ -77,7 +84,7 @@ function interview(index = state.round, substitute = null) {
   const act = state.acts[index], [name, role, a, b] = staff[act.key];
   const who = state.players[substitute];
   const person = who?.introduced ? state.suspects[who.introduced - 1] : null;
-  const title = who ? (person?.role || "Hotel archivist") : name;
+  const title = who ? (person?.role || (state.venue==="hotel"?"Hotel archivist":"Archivist")) : name;
   const history = conversation.filter(m => m.index === index && m.standin === substitute);
   const busy = Boolean(pendingQuestion);
   dialog("interview", esc(title), `<div class="witness-sub">${who ? "Understudy · " + esc(person?.job || "Public archive") : role} · ${esc(act.title)}</div>
@@ -89,7 +96,7 @@ function interview(index = state.round, substitute = null) {
     ${history.map(m => `<p class="asked">${esc(m.question)}</p><p>${esc(m.text)}<small>${esc(m.mode)}</small></p>`).join("")}
     ${busy ? `<p class="asked">${esc(pendingQuestion)}</p><small>Checking the records…</small>` : ""}
     </div>
-    <div class="suggestions">${[a,b,"Give me a hint"].map(msg =>
+    <div class="suggestions">${[a,b,"Give me a hint",...(history.length?["Tell me more"]:[]),...(state.map.some(m=>m.title===act.title)?["What did the archive reveal?"]:[])].map(msg =>
       button("suggest", esc(msg), "", `data-value="${esc(msg)}" ${busy ? "disabled" : ""}`)).join("")}</div>
     <form id="interview-form"><input name="question" aria-label="Ask a question" required maxlength="180" placeholder="Ask about the evidence…" ${busy ? "disabled" : ""}>
       <button class="btn primary" aria-label="Send question" ${busy ? "disabled" : ""}>${icon("send")}</button></form>
@@ -100,7 +107,8 @@ function interview(index = state.round, substitute = null) {
 function ask(question) {
   if (!question.trim() || pendingQuestion || sending || socket?.readyState !== WebSocket.OPEN) return;
   pendingQuestion = question.trim();
-  move("ask", {question: pendingQuestion, index: talkIndex, standin: standby});
+  const previous=conversation.filter(m=>m.index===talkIndex&&m.standin===standby).at(-1)?.refs;
+  move("ask", {question: pendingQuestion,index:talkIndex,standin:standby,previous});
   interview(talkIndex, standby);
 }
 function answered(data) {

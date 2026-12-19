@@ -37,11 +37,11 @@ def _handle(store, connection, raw, make_case):
     token = None
     generated = {}
 
-    def cached_case(size):
+    def cached_case(size,venue):
         # A concurrent heartbeat shouldn't trigger another model call.
-        if size not in generated:
-            generated[size] = make_case(size)
-        return generated[size]
+        if (size,venue) not in generated:
+            generated[size,venue] = make_case(size,venue)
+        return generated[size,venue]
 
     for _ in range(12):
         if creating:
@@ -68,6 +68,7 @@ def _handle(store, connection, raw, make_case):
             if action == "demo":
                 if msg.get("mode") == "deception":
                     room["mode"] = "deception"
+                game.venue_choice(room, msg.get("venue","hotel"))
                 game.start(room, cached_case)
                 me = room["host"]
         else:
@@ -101,11 +102,13 @@ def _handle(store, connection, raw, make_case):
                     room = current
                 except Conflict:
                     pass
+    if action=="react":
+        return {connection:{"state":game.view(room,me),"now":int(time.time()*1000),"ack":action}}
     if action == "ask":
         # Reserve one interview before inference. A retry of a conditional
         # write must never duplicate the external model call.
         reply = interview(game.view(room, me), msg["index"], msg.get("standin"),
-                          game.clean(msg["question"], 180))
+                          game.clean(msg["question"], 180),previous=msg.get("previous"))
         return {connection: {"ack": action, "code": code, "reply": reply,
                              "remaining": 24 - room["players"][me]["interviews"]}}
 

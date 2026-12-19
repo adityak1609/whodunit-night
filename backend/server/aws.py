@@ -62,7 +62,7 @@ def writer(event, context):
     if not key.startswith("draft#"):
         raise ValueError("Bad draft ID")
     if step == "truth":
-        data = {"truth": make_truth(size)}
+        data = {"truth": make_truth(size,venue=event["venue"])}
     else:
         data = store.get(key)
         if step == "derive":
@@ -80,10 +80,10 @@ def writer(event, context):
     return {"draft": key, "size": size}
 
 
-def workflow(size):
+def workflow(size,venue="hotel"):
     key = "draft#" + secrets.token_hex(16)
     result = client("stepfunctions").start_sync_execution(
-        stateMachineArn=os.environ["WORKFLOW"], input=json.dumps({"draft": key, "size": size}))
+        stateMachineArn=os.environ["WORKFLOW"], input=json.dumps({"draft": key, "size": size, "venue":venue}))
     if result.get("status") != "SUCCEEDED":
         raise RuntimeError("Case workflow failed")
     case = DynamoStore().get(key)

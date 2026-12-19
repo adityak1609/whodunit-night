@@ -65,7 +65,7 @@ function home() {
       ${button("join", icon("enter") + "Join a game", "btn secondary")}
     </div>
     <div class="trials">${button("demo", icon("play") + "Try a solo demo", "demo")}
-      ${button("bluff-demo","Play as the killer","demo alt")}</div>
+      ${button("bluff-demo","Play as the killer","demo alt")}${button("cases","Explore 3 cases","demo alt")}</div>
   </section>
   <div class="meta"><span>${icon("people")}4–11 players</span><b></b>
     <span>${icon("time")}15–25 min</span><b></b><span>${icon("phone")}One phone each</span></div>`;
@@ -96,7 +96,8 @@ function how() {
     <li><strong>Choose a mode.</strong> In Detective the culprit is a surprise for everyone. In Deception one guest knows, may bluff and can send one tip using real evidence. Read your private file.</li>
     <li><strong>Share and deduce.</strong> Read your observation aloud. Two guests hold the records. For the cameras, each sets the other guest’s clock information. Interview staff for hints.</li>
     <li><strong>Test your suspicions.</strong> After each of the first two acts, privately predict or pass. Defend a suspect on the call and challenge a story with a clue.</li>
-    <li><strong>Rule out suspects.</strong> A photo outside the ballroom at the time of the attack clears a guest. The killer must also match the mask and key. Tap names to cross them off privately.</li>
+    <li><strong>Search the map.</strong> Tap a room and solve its lock to earn a charge. Your private ability helps you investigate. Offering a pact risks a public rumour, which never proves guilt.</li>
+    <li><strong>Rule out suspects.</strong> Match the three records. Only the hotel camera works in reverse. A photo taken at the moment of the attack clears a guest.</li>
     <li><strong>Vote and celebrate.</strong> Make the final deduction privately and accuse someone. Even an absent character can be guilty. In Deception, the killer escapes unless they alone get the most votes. Replay the evidence and share a toast.</li>
     </ol>${button("close", "Got it", "btn primary wide")}`, "The house rules");
 }
@@ -130,11 +131,12 @@ function guests() {
 function lobby() {
   const count = state.players.length;
   return `${clockMarkup()}<div class="lobby-grid"><section class="panel invite">
-    <div class="kicker flourish">The Frostfall Hotel</div>
+    <div class="kicker flourish">${esc(state.place.name)}</div>
     <h2>Gather your guests</h2>
     <p>Get everyone on a call and share this room code. Each guest needs their own screen.</p>
     <div class="room-code">${esc(state.code)}</div>
     ${button("copy", icon("copy") + "Copy invite link", "btn secondary")}
+    ${lobbyCases()}
     ${modeOptions()}
     ${host() ? button("display","Open shared screen","link wide display-option") : ""}
     ${host() ? button("clock",icon("time")+(state.deadline ? "Adjust countdown" : "Add a New Year’s countdown"),"link wide clock-button") : ""}
@@ -160,6 +162,7 @@ function file() {
     <div class="kicker">${icon("lock")} Private · Only you</div>
     <h3>${esc(p.role)}</h3>
     <div class="occupation">The ${esc(p.job.toLowerCase())}</div>
+    <div>${powerButton()}</div>
     ${button("secret", showSecret ? "Close private file" : state.mode==="deception" ? "Check allegiance & secret" : "Read secret & mission", "link")}
     ${showSecret ? `${allegiance()}<p class="secret">${esc(state.secret)}</p>
       <strong>Secret mission</strong><p class="secret">${esc(state.mission)}</p>
@@ -218,11 +221,12 @@ function play() {
     ${dropped.length ? `<div class="notice">${icon("check")}<div>${dropped.map(p => esc(p.name)).join(", ")} away. Unshared clues replaced privately. The solver still finds one answer.</div>${button("understudy","Ask understudy","link")}</div>` : ""}
     <div class="case-grid">
       <section class="panel story">
-        <div class="kicker">Act ${roundNames[state.round]} of III &nbsp; · &nbsp; Frostfall Hotel</div>
+        <div class="kicker">Act ${roundNames[state.round]} of III · ${esc(state.place.name)}</div>
         <h2>${esc(act.title)}</h2>
-        ${state.round === 0 ? "<p>The lights go out during the countdown. Hotelier Adrian Vale lies dead in the ballroom. One of you killed him.</p>" : ""}
+        ${state.round === 0 ? `<p>${esc(state.place.intro)} One of you killed him.</p>` : ""}
+        ${roomMap()}
         <blockquote>${esc(act.trace)}</blockquote>
-        ${focusLine(act)}${tipBanner()}
+        ${focusLine(act)}${tipBanner()}${rumours()}${reactions()}
         <div class="story-actions">${button("interview",icon("book")+"Interview "+staff[act.key][0],"btn secondary")}
           ${button("listen",icon("sound")+"Narrate","link")}</div>
       </section>
@@ -255,12 +259,13 @@ function ending() {
       <blockquote>“${esc(v.motive)}”</blockquote>
       <p>You voted for <strong>${esc(state.suspects[v.yourVote].role)}</strong>. ${v.correct} of ${v.total} players were right${state.demo ? " (including simulated votes)" : ""}.</p></div>
       <div class="panel"><h3>Your final deduction · ${esc(v.yourFinal)}</h3><p>${v.yourFinal===state.acts[2].target ? "You got it. " : ""}${esc(state.acts[2].explanation)}</p></div>
-      ${trend()}${replay()}${certificates()}${party()}
+      ${survey()}${trend()}${replay()}${certificates()}${party()}
       ${board()}
       ${button("exit", "Back to home", "btn primary")}
     </section>`;
 }
 function render(top = false) {
+  document.body.dataset.venue=state.venue;
   if (presenting) return displayRender();
   if (["display","copy-display"].includes(panel) && !host()) modal.close();
   if (!state) return home();
@@ -278,6 +283,7 @@ function render(top = false) {
   ticker();
   if(state.phase==="end") drawPostcard();
   if (panel === "guests" && modal.open) guests();
+  refreshSidePanel();
   if (top) window.scrollTo(0, 0);
 }
 
@@ -288,6 +294,7 @@ function reset() {
   sessionStorage.removeItem(storageKey);
   state = session = selection = null;
   finalChoice = null;
+  delete document.body.dataset.venue;
   showSecret = false; marks.clear();
   if (presenting) return displayOff();
   history.replaceState(null, "", "/");
@@ -320,6 +327,8 @@ function onMessage(event) {
     return;
   }
   if (data.reply) return answered(data);
+  if (data.ack==="feedback") {modal.close();notify("Feedback saved. Thank you!");}
+  if (data.ack==="withdraw") notify("Your reactions and feedback were cleared.");
   if (data.ack === "resetScreen") {modal.close(); notify("Previous display link disabled.");}
   if (["wish", "clock", "takeover", "introduce","challenge","tip"].includes(data.ack)) modal.close();
   if (!data.state) return;
@@ -426,7 +435,7 @@ async function copyInvite() {
   }
 }
 function proof() {
-  dialog("proof", "One possible culprit", `<p>The case starts with a hidden culprit. Three pairs of records tell you how to interpret the photos, masks and keys.</p>
+  dialog("proof", "One possible culprit", `<p>The case starts with a hidden culprit. Connect three pairs of records to test every guest. Rumours and map stories cannot change the evidence.</p>
     <p>A solver checks every guest. One fits all three deductions. Any two still leave a choice. After voting, remove any record to test the case yourself.</p>
     <p>When someone leaves, the solver checks the replacement records again. A guest’s private story never changes hands.</p>
     ${button("close", "Back to the case", "btn primary wide")}`, "Case verified");

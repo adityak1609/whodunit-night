@@ -6,7 +6,8 @@ import os
 import secrets
 from random import SystemRandom
 
-from .mystery import AXES, CAST, derive, make_truth, verify
+from .mystery import CAST, derive, make_truth, verify
+from .venues import VENUES
 
 BEATS = {
     "toast": "Raise an imaginary glass. What would you rather leave behind this year?",
@@ -28,14 +29,15 @@ Each object has one trace, guest index and beat. Never repeat any of these acros
 
 
 def plan(case, eligible, run_agent=None):
+    axes = VENUES[case["truth"]["venue"]]["axes"]
     guests = {i: CAST[case["truth"]["cast"][i]][1] for i in eligible}
     if run_agent:
         try:
             # No player input, secrets, cards, or solution in the agent's context.
-            prompt = json.dumps({"guests": guests, "traces": AXES, "questions": BEATS})
+            prompt = json.dumps({"guests": guests, "traces": axes, "questions": BEATS})
             raw = str(run_agent(prompt))
             result = json.loads(raw[raw.index("["):raw.rindex("]") + 1])
-            if (len(result) == 3 and {x["trace"] for x in result} == set(AXES)
+            if (len(result) == 3 and {x["trace"] for x in result} == set(axes)
                     and len({x["guest"] for x in result}) == 3
                     and len({x["beat"] for x in result}) == 3
                     and all(type(x["guest"]) is int and x["guest"] in guests
@@ -47,7 +49,7 @@ def plan(case, eligible, run_agent=None):
     rng = SystemRandom()
     topics = [secrets.choice(group) for group in
               (["toast", "promise"], ["debt", "alibi", "secret", "pact"], ["trust", "regret", "suspicion"])]
-    order = ["photo", *rng.sample(["key", "mask"], 2)]
+    order = [axes[0], *rng.sample(axes[1:], 2)] if axes[0]=="photo" else rng.sample(axes,3)
     return [{"trace": t, "guest": i, "beat": b} for t, i, b in
             zip(order, rng.sample(eligible, 3), topics)], "House script"
 
@@ -110,7 +112,7 @@ def direct(case, run_agent=None):
     return case
 
 
-def local_case(size):
-    case = derive(make_truth(size))
+def local_case(size,venue="hotel"):
+    case = derive(make_truth(size,venue=venue))
     verify(case)
     return direct(case, bedrock if os.getenv("USE_BEDROCK") == "1" else None)
