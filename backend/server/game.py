@@ -5,11 +5,14 @@ import secrets
 import time
 
 from .director import BEATS
-from .mystery import MAX_PLAYERS, MIN_PLAYERS, TRAITS, character, describe, reseal, verify
+from .evidence import SCENES, combine, explanation
+from .mystery import (MAX_PLAYERS, MIN_PLAYERS, MISSIONS, character, describe,
+                      link_record, reseal, solve, verify)
 
 DEMO = [("Priya", "Delhi"), ("Ash", "Mumbai"), ("Leo", "London"), ("Anya", "Pune"),
         ("Sam", "Delhi"), ("Kavya", "London"), ("Noah", "Pune"), ("Dev", "Mumbai"), ("Mia", "London")]
 TAKEOVER_SECONDS = 75
+AWARDS = ("Master of Deception", "Most Convincing Alibi", "Sharpest Observer")
 
 
 class GameError(Exception):
@@ -78,7 +81,7 @@ def start(room, make_case):
     case = make_case(size)
     verify(case)
     require(len(case["truth"]["cast"]) == size, "The guest list changed. Try again.")
-    room.update(phase="play", case=case, round=0)
+    room.update(phase="play", case=case, round=0, started=int(time.time()))
 
 
 def act_now(room):
@@ -95,6 +98,18 @@ def suspect_order(case):
 def finish_if_ready(room):
     if room["phase"] == "vote" and all("vote" in room["players"][i] for i in active(room)):
         room["phase"] = "end"
+
+
+def check_interview(room, me, msg):
+    index, standin = msg.get("index"), msg.get("standin")
+    require(room["phase"] == "play" and type(index) is int and 0 <= index <= room["round"],
+            "Choose a witness from an open act.")
+    require(standin is None or (type(standin) is int and 0 <= standin < len(room["players"])
+            and room["players"][standin]["away"]), "No understudy is available for that seat.")
+    require(clean(msg.get("question"), 180), "Enter a question.")
+    player = room["players"][me]
+    require(player.get("interviews", 0) < 24, "You’ve used your 24 interviews for this case.")
+    player["interviews"] = player.get("interviews", 0) + 1
 
 
 def depart(room, seat):
@@ -134,9 +149,28 @@ def apply(room, me, msg, make_case):
     if action == "leave":
         depart(room, me)
         return
-    if action in ("start", "next", "cover"):
+    if action in ("start", "next", "cover", "clock"):
         require(room["host"] == me, "Only the host can do that.")
-    if action == "start":
+    if action == "clock":
+        target = msg.get("at")
+        require(phase == "lobby" and type(target) is int and
+                (target == 0 or time.time() < target < room["expires"]),
+                "Choose a future time within this room’s six-hour lifetime.")
+        room["deadline"] = target
+    elif action == "ask":
+        check_interview(room, me, msg)
+    elif action == "introduce":
+        require(phase == "play", "Introductions are closed.")
+        players[me]["introduced"] = suspect_order(room["case"]).index(me) + 1
+    elif action == "mission":
+        require(phase in ("play", "vote"), "Objectives are closed.")
+        players[me]["mission"] = not players[me].get("mission", False)
+    elif action == "wish":
+        require(phase == "end", "The resolution board opens after the vote.")
+        wish = clean(msg.get("text"), 110)
+        require(wish, "Enter a resolution first.")
+        players[me]["wish"] = wish
+    elif action == "start":
         start(room, make_case)
     elif action == "cover":
         require(phase != "end" and msg.get("seat") != me, "Choose another guest.")
@@ -145,12 +179,12 @@ def apply(room, me, msg, make_case):
         require(type(seat) is int and seat in active(room) and players[seat]["name"] == msg.get("name"),
                 "The guest list changed. Try again.")
         depart(room, seat)
-    elif action in ("share", "next"):
+    elif action in ("share", "next", "deduce"):
         require(phase == "play" and msg.get("round") == room["round"], "The round has changed.")
-        _, act = act_now(room)
+        key, act = act_now(room)
         if action == "share":
             order = suspect_order(room["case"])
-            card = next((c for c in act["cards"] if c["owner"] == me
+            card = next((c for c in act["cards"] if type(msg.get("suspect")) is int and c["owner"] == me
                          and order.index(c["suspect"]) == msg.get("suspect")), None)
             require(card and not card.get("shared"), "That clue is unavailable.")
             card["shared"] = True
@@ -158,8 +192,16 @@ def apply(room, me, msg, make_case):
             for c in act["cards"]:
                 if players[c["owner"]]["bot"]:
                     c["shared"] = True
+        elif action == "deduce":
+            require(not act.get("closed"), "The table already solved that one.")
+            require(all(c.get("shared") for c in act["cards"] if c["link"] is not None),
+                    "Collect both records before drawing a conclusion.")
+            require(msg.get("choice") == combine(key, act["data"]),
+                    "That doesn’t fit both records. Compare them again or ask for a hint.")
+            act["closed"] = True
         else:
             require(all(c.get("shared") for c in act["cards"]), "Wait for every clue to be shared.")
+            require(act.get("closed"), "Link the two records before moving on.")
             if room["round"] < 2:
                 room["round"] += 1
             else:
@@ -172,10 +214,29 @@ def apply(room, me, msg, make_case):
         require(phase == "vote" and type(target) is int and 0 <= target < len(players),
                 "Choose a suspect on the ballot.")
         require("vote" not in players[me], "Your vote is sealed.")
+        nominations = msg.get("awards", {})
+        require(isinstance(nominations, dict) and all(k in AWARDS and type(v) is int and
+                v in active(room) and v != me for k, v in nominations.items()), "Choose a fellow guest.")
+        players[me]["awards"] = nominations
         players[me]["vote"] = suspect_order(room["case"])[target]
         finish_if_ready(room)
     else:
         raise GameError("Unknown move.")
+
+
+def honours(room, guilty):
+    players = room["players"]
+    voters = active(room)
+    results = [{"title": "Best Detective", "winners": [i for i in voters if players[i]["vote"] == guilty]}]
+    for award in AWARDS:
+        votes = [players[i].get("awards", {}).get(award) for i in voters]
+        best = max(votes.count(i) for i in voters)
+        if best:
+            results.append({"title": award, "winners": [i for i in voters if votes.count(i) == best]})
+    completed = [i for i in voters if players[i].get("mission")]
+    if completed:
+        results.append({"title": "Mission accomplished", "winners": completed})
+    return results
 
 
 def view(room, me):
@@ -183,10 +244,17 @@ def view(room, me):
     players = room["players"]
     state = {k: room[k] for k in ("code", "version", "phase", "host", "demo")}
     state["me"] = me
+    state["deadline"] = room.get("deadline", 0)
+    state["started"] = room.get("started")
     state["canTakeOver"] = time.time() - players[room["host"]]["seen"] > TAKEOVER_SECONDS
     roster = state["players"] = [
         {key: p[key] for key in ("name", "city", "away", "bot")} for p in players
     ]
+    for i, p in enumerate(roster):
+        age = time.time() - players[i].get("seen", time.time())
+        p["presence"] = "absent" if age > TAKEOVER_SECONDS else "reconnecting" if age > 40 else "here"
+        if "introduced" in players[i]:
+            p["introduced"] = players[i]["introduced"]
     if room["phase"] == "lobby":
         return state
     case = room["case"]
@@ -194,6 +262,9 @@ def view(room, me):
     state["round"] = room["round"]
     order = suspect_order(case)
     state["role"], state["job"], state["secret"] = character(case, me)
+    state["mission"] = MISSIONS[case["truth"]["cast"][me]]
+    state["completed"] = players[me].get("mission", False)
+    state["interviews"] = players[me].get("interviews", 0)
     state["suspects"] = [{"role": character(case, i)[0], "job": character(case, i)[1]} for i in order]
     for i, p in enumerate(roster):
         p["voted"] = "vote" in players[i]
@@ -203,27 +274,43 @@ def view(room, me):
     state["private"] = []
     for index, step in enumerate(case["plan"][:room["round"] + 1]):
         key = step["trace"]
-        act, info = case["acts"][key], TRAITS[key]
-        target = act["target"]
+        act, info = case["acts"][key], SCENES[key]
+        links = [None, None]
         published = {}
         for card in act["cards"]:
             public_id = order.index(card["suspect"])
             if card.get("shared"):
                 published[str(public_id)] = card["allowed"]
+                if card["link"] is not None:
+                    links[card["link"]] = link_record(key, act, card)
             elif index == room["round"]:
                 roster[card["owner"]]["pending"] += 1
                 if card["owner"] == me:
                     state["private"].append({"suspect": public_id,
-                        "text": describe(case, key, card), "archive": bool(card.get("archive"))})
-        value = target.lower() if key == "cloak" else target
+                        "values": card["allowed"],
+                        "text": describe(case, key, card), "archive": bool(card.get("archive")),
+                        "artifact": info["artifact"], "link": link_record(key, act, card)})
         # Changing a published spotlight when someone leaves could identify
         # that seat's secret character. The cast can field the prompt instead.
         guest = step["guest"]
-        history.append({"key": key, "title": info["title"], "target": target, "facts": published,
-                        "trace": info["trace"].format(value=value), "guest": order.index(guest),
-                        "prompt": BEATS[step["beat"]]})
+        public = {k: info[k] for k in ("title", "question", "choices", "trace", "unit")}
+        public.update(key=key, links=links, facts=published, guest=order.index(guest),
+                      prompt=BEATS[step["beat"]])
+        if act.get("closed"):
+            public["target"] = combine(key, act["data"])
+            public["explanation"] = explanation(key, act["data"])
+        if room["phase"] == "end":
+            survivors = solve(len(players), [act])
+            public["excluded"] = [i for i, seat in enumerate(order) if seat not in survivors]
+        history.append(public)
+    if room["phase"] == "vote":
+        state["awards"] = AWARDS
+        if roster[me]["voted"]:
+            state["myVote"] = order.index(players[me]["vote"])
     if room["phase"] == "end":
         guilty = case["truth"]["culprit"]
+        state["honours"] = honours(room, guilty)
+        state["wishes"] = [{"seat": i, "text": p["wish"]} for i, p in enumerate(players) if p.get("wish")]
         votes = [players[i]["vote"] for i in active(room)]
         state["verdict"] = {"culprit": order.index(guilty), "motive": character(case, guilty)[2],
                             "correct": votes.count(guilty), "total": len(votes),

@@ -5,7 +5,7 @@ from copy import deepcopy
 from itertools import combinations
 from unittest.mock import patch
 
-from backend.server import director, game, mystery
+from backend.server import director, game, mystery, evidence
 from backend.server.service import handle
 from run import MemoryStore
 
@@ -37,9 +37,9 @@ class CaseTests(unittest.TestCase):
     def test_invalid_inputs_fail_closed(self):
         case = director.local_case(10)
         acts = case["acts"]
-        for a in acts.values():
+        for k, a in acts.items():
             for card in a["cards"]:
-                card["allowed"] = [a["target"]]
+                card["allowed"] = [case["truth"]["profiles"][case["truth"]["culprit"]][k]]
         self.assertEqual(len(mystery.solve(10, acts.values())), 10)
         with self.assertRaises(ValueError):
             mystery.verify(case)
@@ -118,6 +118,9 @@ class TableTests(unittest.TestCase):
                 for card in data[str(i)]["state"]["private"]:
                     data = self.move(i, "share", round=index, suspect=card["suspect"])
                     self.assertNotIn("error", data[str(i)])
+            key = case["plan"][index]["trace"]
+            self.assertIn("error", self.move(people[0], "next", round=index)[str(people[0])])
+            self.move(people[0], "deduce", round=index, choice=evidence.combine(key, case["acts"][key]["data"]))
             data = self.move(people[0], "next", round=index)
         self.assertEqual(data[str(people[0])]["state"]["phase"], "vote")
         for i in people:

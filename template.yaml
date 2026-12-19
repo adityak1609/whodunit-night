@@ -140,6 +140,8 @@ Resources:
         Variables:
           TABLE: !Ref Rooms
           WORKFLOW: !Ref PrepareCase
+          USE_BEDROCK: '1'
+          MODEL_ID: us.amazon.nova-micro-v1:0
       Policies:
         - Statement:
             - Effect: Allow
@@ -148,6 +150,11 @@ Resources:
             - Effect: Allow
               Action: states:StartSyncExecution
               Resource: !Ref PrepareCase
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource:
+                - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-micro-v1:0
+                - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-micro-v1:0
             - Effect: Allow
               Action: execute-api:ManageConnections
               Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Sockets}/live/POST/@connections/*
@@ -205,8 +212,15 @@ Resources:
     Properties:
       CodeUri: web/
       Handler: assets.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: '*'
       Environment:
         Variables:
+          USE_POLLY: '1'
+          USE_BEDROCK: '1'
           SOCKET_URL: !Sub wss://${Sockets}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live
       Events:
         Home:

@@ -30,7 +30,7 @@ const closeButton = button("close", icon("close"), "close", 'aria-label="Close"'
 const actors = () => state.players.filter(p => !p.away);
 const host = () => state.host === state.me;
 const me = () => state.players[state.me];
-const storageKey = "whodunit.v1";
+const storageKey = "whodunit.v2";
 const invited = new URL(location.href).searchParams.get("room")?.slice(0, 6).toUpperCase();
 let state = null, session = JSON.parse(sessionStorage.getItem(storageKey) || "null");
 let socket, retry, toastTimer, sending, sendTimer, panel, audio, sound = false;
@@ -43,21 +43,6 @@ function notify(message, duration = 3600) {
   toast.textContent = message;
   toast.classList.toggle("visible", Boolean(message));
   toastTimer = setTimeout(() => toast.classList.remove("visible"), duration);
-}
-function chime() {
-  if (!sound) return;
-  audio ||= new AudioContext();
-  audio.resume();
-  [523.25, 659.26, 783.99, 1046.5].forEach((pitch, i) => {
-    const t = audio.currentTime + i * 0.14;
-    const note = audio.createOscillator(), gain = audio.createGain();
-    note.frequency.value = pitch;
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.exponentialRampToValueAtTime(0.07, t + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
-    note.connect(gain).connect(audio.destination);
-    note.start(t); note.stop(t + 1.5);
-  });
 }
 
 function navigation() {
@@ -106,9 +91,10 @@ function showEntry(join) {
 function how() {
   dialog("how", "How to play", `<ol class="instructions">
     <li><strong>Get everyone on a call.</strong> Use your usual voice or video app. Share the room code with 4–11 players, including the host. Keep your own screen private.</li>
-    <li><strong>Meet your character.</strong> Each guest has a secret about hotelier Adrian Vale. Nobody knows who did it, even the culprit. Everyone gets to investigate.</li>
-    <li><strong>Follow three traces.</strong> Read your clue aloud, then share the fact. Compare the killer’s mask, cloak and key with the evidence board. Nobody swapped items. Cross out anyone who can’t match.</li>
-    <li><strong>Make your accusation.</strong> Once everyone votes, the truth comes out. A guest who drops out stays a suspect. The host can cover their seat in Guests.</li>
+    <li><strong>Meet your character.</strong> Read your secret and try your personal mission. You decide whether to introduce yourself. Even the killer gets to investigate.</li>
+    <li><strong>Share and deduce.</strong> Read your observation aloud. Each act has two records held on separate phones. Link them to solve a question together. Interview witnesses for hints.</li>
+    <li><strong>Rule out suspects.</strong> A photo outside the ballroom at the time of the attack clears a guest. The killer must also match the mask and key. Tap names to cross them off privately.</li>
+    <li><strong>Vote and celebrate.</strong> Even an absent character can be guilty. In Guests the host can appoint an understudy. After the vote, test the evidence and leave a New Year’s toast.</li>
     </ol>${button("close", "Got it", "btn primary wide")}`, "The house rules");
 }
 
@@ -118,9 +104,11 @@ function guestList(manage = false) {
     let status = p.away ? "Away" : i === state.host ? "Host" : p.bot ? "Simulated" : "Joined";
     if (!p.away && state.phase === "vote") status = p.voted ? "Voted" : "Voting";
     if (!p.away && state.phase === "play" && !p.bot) status = p.pending ? "To share" : "Shared";
+    if (!p.away && p.presence !== "here") status = p.presence === "absent" ? "Offline" : "Rejoining";
+    const display = p.introduced ? state.suspects[p.introduced-1].role : p.city;
     const canRemove = manage && host() && state.phase !== "end" && i !== state.me && !p.away;
     return `<li><span class="initial">${esc(Array.from(p.name)[0].toUpperCase())}</span><div>
-      <strong>${esc(p.name)}${i === state.me ? " (you)" : ""}</strong><small>${esc(p.city || "Guest")}</small></div>
+      <strong>${esc(p.name)}${i === state.me ? " (you)" : ""}</strong><small>${esc(display || "Guest")}</small></div>
       <small class="status">${status}</small>
       ${canRemove ? button("confirm-cover", lobby ? "Remove" : "Cover seat", "link", `data-seat="${i}"`) : ""}</li>`;
   }).join("");
@@ -128,7 +116,7 @@ function guestList(manage = false) {
 function guests() {
   const scroll = modal.scrollTop;
   dialog("guests", "Guest list", `<p>${state.demo ? "Solo demo with nine simulated guests." :
-    state.phase === "lobby" ? "Share the code before you begin." : "The host can cover a guest who leaves the call."}</p>
+    state.phase === "lobby" ? "Share the code before you begin." : "A missing heartbeat shows as Rejoining. After 75 seconds, the guest shows as Offline. Only cover a seat if they’ve left for good."}</p>
     <ul class="list">${guestList(true)}</ul>
     ${!host() && state.canTakeOver ? button("takeover", "Take over as host", "btn secondary wide") : ""}
     ${button("leave", "Leave game", "link leave")}`,
@@ -137,12 +125,13 @@ function guests() {
 }
 function lobby() {
   const count = state.players.length;
-  return `<div class="lobby-grid"><section class="panel invite">
+  return `${clockMarkup()}<div class="lobby-grid"><section class="panel invite">
     <div class="kicker flourish">The Frostfall Hotel</div>
     <h2>Gather your guests</h2>
     <p>Get everyone on a call and share this room code. Each guest needs their own screen.</p>
     <div class="room-code">${esc(state.code)}</div>
     ${button("copy", icon("copy") + "Copy invite link", "btn secondary")}
+    ${host() ? button("clock",icon("time")+(state.deadline ? "Adjust countdown" : "Add a New Year’s countdown"),"link wide clock-button") : ""}
     <div class="start">${host() ? button("start", "Start the mystery " + icon("arrow"), "btn primary wide", count < 4 ? "disabled" : "") : ""}
     <small>${count < 4 ? `Waiting for ${4 - count} more to start` : host() ? "Starting locks the guest list." : "Waiting for the host to start…"}</small></div>
     </section><section class="panel"><div class="row"><h3>Guest list</h3><span class="number">${count} / 11</span></div>
@@ -151,12 +140,12 @@ function lobby() {
 
 const roundNames = ["I", "II", "III"];
 function stageLine() {
-  return `<div class="stage"><span>${state.demo ? "Solo demo" : "Room " + esc(state.code)}</span>
+  return `${clockMarkup()}<div class="stage"><span>${state.demo ? "Solo demo" : "Room " + esc(state.code)}</span>
     <span>${icon("star")} ${esc(state.director)}</span>
     ${button("proof", icon("check") + "One solution", "link")}
     ${state.demo && state.phase === "play" && !state.players.some(p => p.away) ?
       button("simulate", "Simulate a dropout", "simulate") : ""}
-    </div>`;
+    </div>${state.canTakeOver && !host() ? button("takeover","Host offline · Take over","btn secondary") : ""}`;
 }
 function file() {
   const p = state;
@@ -164,15 +153,19 @@ function file() {
     <div class="kicker">${icon("lock")} Private · Only you</div>
     <h3>${esc(p.role)}</h3>
     <div class="occupation">The ${esc(p.job.toLowerCase())}</div>
-    ${button("secret", showSecret ? "Hide your secret" : "Read your secret", "link")}
-    ${showSecret ? `<p class="secret">${esc(state.secret)}</p>` : ""}
+    ${button("secret", showSecret ? "Close private file" : "Read secret & mission", "link")}
+    ${showSecret ? `<p class="secret">${esc(state.secret)}</p>
+      <strong>Secret mission</strong><p class="secret">${esc(state.mission)}</p>
+      ${button("mission", state.completed ? "✓ Mission completed · Undo" : "Mark mission complete", "link wide")}
+      ${me().introduced ? "<small>You introduced yourself to the table.</small>" : button("intro","Introduce my role to everyone","link wide")}` : ""}
     <hr>
     ${state.private.map(card => `<div class="clue">
-      <div class="kicker">${card.archive ? "Reissued · Hotel archive" : "Your clue"}</div>
-      <p>${esc(card.text)}</p>
+      <div class="kicker">${evidenceIcon(state.acts.at(-1).key)}${card.archive ? "Reissued · Hotel archive" : esc(card.artifact)}</div>
+      ${exhibit(card)}
+      ${card.link ? `<div class="enclosure"><strong>${esc(card.link.title)}</strong>${esc(card.link.text)}</div>` : ""}
       ${button("share", icon("send") + (card.archive ? "Share archive fact" : "Share clue"), "btn ink wide", `data-seat="${card.suspect}"`)}
     </div>`).join("") || `<div class="shared">${icon("check")} All your clues are shared.</div>`}
-    <small>${state.private.length ? "Read it aloud. Sharing posts just the fact to the board." : "Compare the board with the killer’s traces."}</small>
+    <small>${state.private.length ? "Read it aloud. Sharing publishes the observation and any attached record." : "Use the records to make a deduction."}</small>
   </aside>`;
 }
 
@@ -197,50 +190,48 @@ function board() {
   return `<section class="panel board">
     <div class="row"><h3>${ballot ? "Your ballot" : "Evidence board"}</h3>
     ${!ballot && !ended ? button("reset", "Clear marks", "link") : ""}</div>
-    <p>${ended ? "Only one guest matches all three traces." : ballot ?
-      "Select the guest who fits every trace. Even an absent guest can be guilty." :
-      "Tap a name to cross it off on your device. A slash means either option fits."}</p>
+    <p>${ended ? "Final observations and ballots." : ballot ?
+      "Select a suspect. Even an absent guest can be guilty." :
+      "Tap a name to cross it off privately. A slash means either option is possible."}</p>
+    ${state.acts.some(a=>a.key==="photo" && a.target) ? '<p class="board-tip">A photo at the marked time clears a guest. The killer must match the mask and key.</p>' : ""}
     <table><thead><tr><th>Suspect</th>${table.map((act,i) =>
-      `<th>${act ? esc(act.key) : "Act " + roundNames[i]}</th>`).join("")}${ended ? "<th>Votes</th>" : ""}</tr></thead>
-      <tbody><tr class="target"><td>Killer</td>${table.map(act =>
-        `<td>${act ? esc(act.target) : icon("lock")}</td>`).join("")}${ended ? "<td></td>" : ""}</tr>${rows}</tbody>
+      `<th>${act ? esc(act.unit) : "Act " + roundNames[i]}</th>`).join("")}${ended ? "<th>Votes</th>" : ""}</tr></thead>
+      <tbody><tr class="target"><td>Test</td>${table.map(act =>
+        `<td>${act?.target ? (act.key==="photo" ? "≠ " : "") + esc(act.target) : icon("lock")}</td>`).join("")}${ended ? "<td></td>" : ""}</tr>${rows}</tbody>
     </table>
   </section>`;
 }
 
 function play() {
   const act = state.acts.at(-1);
-  const done = Object.keys(act.facts).length, size = state.players.length;
-  const ready = done === size;
-  const next = state.round === 2 ? "Open voting" : "Next round";
   const speaker = state.suspects[act.guest];
-  const waiting = actors().filter(p => p.pending && !p.bot).map(p => esc(p.name));
   const dropped = state.players.filter(p => p.away);
+  const offline = actors().some(p => p.presence === "absent");
   return `${stageLine()}
-    ${dropped.length ? `<div class="notice">${icon("check")}<div>${dropped.map(p => esc(p.name)).join(", ")} away. Their characters remain suspects. Unshared clues were replaced privately. The solution still holds.</div></div>` : ""}
+    ${host() && offline ? button("guests","Guest offline · Review seats","link") : ""}
+    ${dropped.length ? `<div class="notice">${icon("check")}<div>${dropped.map(p => esc(p.name)).join(", ")} away. Unshared clues replaced privately. The solver still finds one answer.</div>${button("understudy","Ask understudy","link")}</div>` : ""}
     <div class="case-grid">
       <section class="panel story">
         <div class="kicker">Act ${roundNames[state.round]} of III &nbsp; · &nbsp; Frostfall Hotel</div>
         <h2>${esc(act.title)}</h2>
-        ${state.round === 0 ? "<p>Midnight strikes. Hotelier Adrian Vale lies dead in the ballroom. One of the masked guests killed him during the last waltz.</p>" : ""}
+        ${state.round === 0 ? "<p>The lights go out. Hotelier Adrian Vale lies dead in the ballroom. One of you killed him at midnight.</p>" : ""}
         <blockquote>${esc(act.trace)}</blockquote>
         <p class="prompt"><strong>On the call · ${esc(speaker.role)}</strong><br>${esc(act.prompt)}</p>
-        <div class="control"><div><strong>${done} / ${size} clues shared</strong><small>${
-            ready ? (host() ? "Discuss the evidence before moving on." : "Waiting for the host.") :
-            state.demo ? "The other guests share after you." : "Waiting for " + waiting.join(", ")}</small></div>
-          ${host() ? button("next", next + icon("arrow"), "btn primary", ready ? "" : "disabled") : ""}
-        </div>
+        <div class="story-actions">${button("interview",icon("book")+"Interview "+staff[act.key][0],"btn secondary")}
+          ${button("listen",icon("sound")+"Narrate","link")}</div>
       </section>
       ${file()}
+      ${deduction(act)}
       ${board()}
     </div>`;
 }
 function vote() {
   const count = actors().filter(p => p.voted).length;
+  if (me().voted) selection = state.myVote;
   const selected = selection === null ? "Select a suspect" : "Accuse " + esc(state.suspects[selection].role);
   return `${stageLine()}<section class="voting">
     <div class="kicker flourish">The final accusation</div><h2>Whodunit?</h2>
-    ${board()}<div class="control"><div><strong>${count} / ${actors().length} votes sealed</strong>
+    ${honoursBallot()}${board()}<div class="control"><div><strong>${count} / ${actors().length} votes sealed</strong>
       <small>${me().voted ? "Waiting for everyone else…" : "Your choice is final."}</small></div>
       ${me().voted ? icon("check") : button("vote", selected, "btn primary", selection === null ? "disabled" : "")}
     </div></section>`;
@@ -248,28 +239,41 @@ function vote() {
 function ending() {
   const v = state.verdict;
   const guilty = state.suspects[v.culprit];
-  return `<section class="result">
+  return `${clockMarkup()}<section class="result">
       <div class="kicker flourish">${v.yourVote === v.culprit ? "You cracked the case" : "The culprit escaped your vote"}</div>
       <h2>${esc(guilty.role)}</h2>
       <p>The ${esc(guilty.job.toLowerCase())} killed Adrian Vale.</p>
-      <div class="traces">${state.acts.map(a => `<div><small>${esc(a.key)}</small>${esc(a.target)}</div>`).join("")}</div>
+      <div class="traces">${state.acts.map(a => `<div><small>${a.key==="photo"?"Alibi time":esc(a.key)}</small>${esc(a.target)}</div>`).join("")}</div>
       <div class="panel"><h3>The motive</h3><p>From the killer’s private file</p>
       <blockquote>“${esc(v.motive)}”</blockquote>
       <p>You voted for <strong>${esc(state.suspects[v.yourVote].role)}</strong>. ${v.correct} of ${v.total} players were right${state.demo ? " (including simulated votes)" : ""}.</p></div>
-      ${button("exit", "Back to home", "btn primary")}
+      ${replay()}${certificates()}${party()}
       ${board()}
+      ${button("exit", "Back to home", "btn primary")}
     </section>`;
 }
 function render(top = false) {
   if (!state) return home();
+  const expanded = $(".honours[open]");
+  const openTests = [...document.querySelectorAll(".link-test[open]")].map(t=>t.dataset.index);
   document.body.className = "game " + state.phase;
   navigation();
   main.innerHTML = ({lobby, play, vote, end: ending})[state.phase]();
+  if (expanded && $(".honours")) $(".honours").open = true;
+  for(const i of openTests) {
+    const el = $(`.link-test[data-index="${i}"]`);
+    if (el) el.open = true;
+  }
+  ticker();
+  if(state.phase==="end") drawPostcard();
   if (panel === "guests" && modal.open) guests();
   if (top) window.scrollTo(0, 0);
 }
 
 function reset() {
+  silence();
+  clearInvestigation();
+  lastMidnight = 0;
   sessionStorage.removeItem(storageKey);
   state = session = selection = null;
   showSecret = false; marks.clear();
@@ -287,6 +291,10 @@ function onMessage(event) {
   const data = JSON.parse(event.data);
   if (data.ack === sending || data.error || data.closed) finishSend();
   if (data.error) {
+    if (pendingQuestion) {
+      pendingQuestion = null;
+      if (panel === "interview" && modal.open) interview(talkIndex, standby);
+    }
     if (session && /closed|expired|elsewhere/.test(data.error)) reset();
     if (modal.open) $("#error").textContent = data.error;
     else notify(data.error);
@@ -297,7 +305,10 @@ function onMessage(event) {
     if (data.ack !== "leave") notify("Your seat is no longer active on this device.");
     return;
   }
+  if (data.reply) return answered(data);
+  if (["wish", "clock", "takeover", "introduce"].includes(data.ack)) modal.close();
   if (!data.state) return;
+  if (data.now) driftMs = data.now - Date.now();
   if (data.token) {
     session = {token: data.token, code: data.state.code};
     sessionStorage.setItem(storageKey, JSON.stringify(session));
@@ -312,10 +323,13 @@ function onMessage(event) {
   state = next;
   if (changed) {
     modal.close();
-    chime();
     notify("");
   }
   if (redraw) render(changed);
+  if (changed) {
+    announce();
+    if (state.phase === "end") fireworks();
+  }
 }
 
 function connect() {
@@ -333,6 +347,8 @@ function connect() {
   socket.onmessage = onMessage;
   socket.onclose = () => {
     finishSend();
+    pendingQuestion = null;
+    if (panel === "interview" && modal.open) modal.close();
     if (session || queued) {
       notify("Reconnecting to the hotel…");
       retry = setTimeout(connect, 2000);
@@ -361,12 +377,12 @@ function move(action, data = {}) {
 }
 setInterval(() => {
   if (session && socket?.readyState === WebSocket.OPEN && !sending) move("ping");
-}, 20000);
+}, 15000);
 
 function confirmCover(i) {
   const p = state.players[i], lobby = state.phase === "lobby";
   dialog("cover", (lobby ? "Remove " : "Cover for ") + esc(p.name) + "?",
-    `<p>${lobby ? "This guest will leave the lobby." : "Their character stays a suspect. The seat will close. Unshared clues will be sealed and replaced with less specific archive records for the remaining players."}</p>
+    `<p>${lobby ? "This guest will leave the lobby." : "This permanently closes their seat. Their character stays a suspect. An understudy answers from shared records, and the archive privately replaces unshared clues. Leave the seat open if they’re reconnecting."}</p>
     <div class="actions">${button("cover", lobby ? "Remove" : "Cover seat", "btn primary", `data-seat="${i}" data-name="${esc(p.name)}"`)}
     ${button("close", "Cancel", "btn secondary")}</div>`, "Guest list");
 }
@@ -388,8 +404,8 @@ async function copyInvite() {
   }
 }
 function proof() {
-  dialog("proof", "One possible culprit", `<p>The game picks the culprit first, then gives every guest a mask, cloak and key. The case director chooses the order of the reveals.</p>
-    <p>Before anyone plays, a solver tries every guest against the evidence. Only one can match all three traces. Any two still leave a choice.</p>
+  dialog("proof", "One possible culprit", `<p>The case starts with a hidden culprit. Three pairs of records tell you how to interpret the photos, masks and keys.</p>
+    <p>A solver checks every guest. One fits all three deductions. Any two still leave a choice. After voting, remove any record to test the case yourself.</p>
     <p>When someone leaves, the solver checks the replacement records again. A guest’s private story never changes hands.</p>
     ${button("close", "Back to the case", "btn primary wide")}`, "Case verified");
 }
@@ -402,7 +418,11 @@ modal.addEventListener("click", e => {
 });
 document.addEventListener("submit", e => {
   e.preventDefault();
-  if (e.target.id === "entry") move(panel === "host" ? "create" : "join", Object.fromEntries(new FormData(e.target)));
+  const data = Object.fromEntries(new FormData(e.target));
+  if (e.target.id === "entry") move(panel === "host" ? "create" : "join", data);
+  if (e.target.id === "interview-form") ask(data.question);
+  if (e.target.id === "clock-form") move("clock", {at: Math.floor(new Date(data.when).getTime()/1000)});
+  if (e.target.id === "wish-form") move("wish",{text:data.wish});
 });
 document.addEventListener("click", event => {
   const target = event.target.closest("[data-action]");
@@ -415,7 +435,27 @@ document.addEventListener("click", event => {
     case "how": how(); break;
     case "proof": proof(); break;
     case "close": modal.close(); break;
-    case "sound": sound = !sound; chime(); navigation(); break;
+    case "sound": sound = !sound; announce(); navigation(); break;
+    case "listen": sound = true; announce(); navigation(); break;
+    case "clock": clockSettings(); break;
+    case "practice": move("clock",{at:Math.round(hotelNow()+1200)}); break;
+    case "no-clock": move("clock",{at:0}); break;
+    case "interview": interview(); break;
+    case "understudy": interview(state.round, state.players.findIndex(p=>p.away)); break;
+    case "standin": interview(talkIndex, seat); break;
+    case "staff": interview(seat); break;
+    case "suggest": ask(target.dataset.value); break;
+    case "deduce": move("deduce",{round:state.round, choice:target.dataset.value}); break;
+    case "intro": dialog("intro","Introduce yourself?",`<p>The guest list will show you as ${esc(state.role)} for the rest of the game. Your secret and objective stay private.</p>${button("introduce","Share my role","btn primary wide")}`); break;
+    case "introduce": case "mission": move(action); break;
+    case "all-clues": omitted.clear(); refreshReplay(); break;
+    case "wish": wishDialog(); break;
+    case "fireworks": fireworks(); break;
+    case "postcard": {
+      const a=document.createElement("a");
+      a.href=$("#postcard").toDataURL("image/png");
+      a.download="Frostfall-Hotel.png";a.click();break;
+    }
     case "demo": case "start": case "takeover": move(action); break;
     case "copy": copyInvite(); break;
     case "guests": guests(); break;
@@ -437,7 +477,10 @@ document.addEventListener("click", event => {
     case "select":
       if (!me().voted) { selection = seat; marks.delete(seat); render(); }
       break;
-    case "vote": if (selection !== null) move("vote", {seat: selection}); break;
+    case "vote": if (selection !== null) {
+      for (const [award, nominee] of Object.entries(nominations)) if (state.players[nominee].away) delete nominations[award];
+      move("vote", {seat: selection, awards:nominations});
+    } break;
   }
 });
 home();

@@ -61,8 +61,19 @@ class CloudTests(unittest.TestCase):
                 return {}
             if operation == "Converse":
                 prompts.append(args)
+                if "toolConfig" in args:
+                    if len(args["messages"]) == 1:
+                        msg = {"toolUse": {"toolUseId": "query", "name": "consult_evidence",
+                                           "input": {"ids": ["hint", "unknown"]}}}
+                        reason = "tool_use"
+                    else:
+                        msg = {"text": '{"opening":1,"say":["hint"]}'}
+                        reason = "end_turn"
+                    return {"output": {"message": {"role": "assistant", "content": [msg]}},
+                            "stopReason": reason, "metrics": {"latencyMs": 1},
+                            "usage": {"inputTokens": 140, "outputTokens": 22, "totalTokens": 162}}
                 text = json.dumps([{"trace": k, "beat": b, "guest": i} for i, (k, b) in enumerate(
-                    [("key", "toast"), ("mask", "debt"), ("cloak", "trust")])])
+                    [("key", "toast"), ("mask", "debt"), ("photo", "trust")])])
                 return {"output": {"message": {"role": "assistant", "content": [{"text": text}]}},
                         "stopReason": "end_turn", "metrics": {"latencyMs": 1},
                         "usage": {"inputTokens": 150, "outputTokens": 90, "totalTokens": 240}}
@@ -92,3 +103,12 @@ class CloudTests(unittest.TestCase):
                     "token": pushes[0]["token"], "round": 0, "suspect": state["private"][0]["suspect"]})
             aws.socket_handler(event, None)
             self.assertEqual(len(pushes[-1]["state"]["acts"][0]["facts"]), 10)
+            event["body"] = json.dumps({"action": "ask", "code": state["code"],
+                    "token": pushes[0]["token"], "index": 0, "question": "Any hint?"})
+            with patch.dict(os.environ, USE_BEDROCK="1"):
+                aws.socket_handler(event, None)
+            self.assertEqual(pushes[-1]["reply"]["mode"], "Bedrock · Strands")
+            self.assertEqual(calls.count("Converse"), 3)
+            self.assertIn("lock register", pushes[-1]["reply"]["text"])
+            self.assertNotIn(state["secret"], str(prompts))
+            self.assertNotIn("unknown", str(prompts[-1]["messages"][-1]))

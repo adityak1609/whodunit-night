@@ -47,13 +47,15 @@ def plan(case, eligible, run_agent=None):
     rng = SystemRandom()
     topics = [secrets.choice(group) for group in
               (["toast", "promise"], ["debt", "alibi", "secret", "pact"], ["trust", "regret", "suspicion"])]
+    order = ["photo", *rng.sample(["key", "mask"], 2)]
     return [{"trace": t, "guest": i, "beat": b} for t, i, b in
-            zip(rng.sample(AXES, 3), rng.sample(eligible, 3), topics)], "House script"
+            zip(order, rng.sample(eligible, 3), topics)], "House script"
 
 
-def bedrock(prompt):
+def bedrock(prompt, system=SYSTEM, records=None):
     from botocore.config import Config
-    from strands import Agent
+    from strands import Agent, tool
+    from strands.hooks import BeforeModelCallEvent
     from strands.models import BedrockModel
 
     model = BedrockModel(
@@ -62,7 +64,30 @@ def bedrock(prompt):
         max_tokens=220, temperature=0.65, streaming=False,
         boto_client_config=Config(connect_timeout=2, read_timeout=6, retries={"total_max_attempts": 1}),
     )
-    return Agent(model=model, system_prompt=SYSTEM, callback_handler=None)(prompt)
+    tools = []
+    if records is not None:
+        @tool
+        def consult_evidence(ids: list[str]) -> dict:
+            """Retrieve up to three named lines from this witness's public evidence.
+
+            Args:
+                ids: Record identifiers in the supplied catalogue.
+            """
+            return {key: records[key] for key in ids[:3] if key in records}
+
+        tools.append(consult_evidence)
+
+    agent = Agent(model=model, tools=tools, system_prompt=system, callback_handler=None, retry_strategy=None)
+    budget = 2 if tools else 1
+
+    def limit(event):
+        nonlocal budget
+        if budget <= 0:
+            event.cancel = "Interview limit reached."
+        budget -= 1
+
+    agent.hooks.add_callback(BeforeModelCallEvent, limit)
+    return agent(prompt)
 
 
 def direct(case, run_agent=None):

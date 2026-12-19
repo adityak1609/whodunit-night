@@ -20,18 +20,19 @@ The default server binds to this computer. For a trusted Wi-Fi rehearsal, run `p
 
 ## The three-minute walkthrough
 
-1. **Meet the guests.** Open the solo demo or start a room. Read the private role and secret. Nobody is told who did it. The character in the spotlight improvises an answer on the call.
-2. **Compare evidence.** Each player holds an observation about another suspect. Share only its fact. Compare the board with the killer’s row. Tap a name to cross it off privately. Advance after every fact has been posted.
-3. **Lose a guest in Act II.** Choose **Simulate a dropout** in the demo or **Guests → Cover seat** in multiplayer. A covered seat closes permanently. The character remains eligible for votes. An archive record goes privately to a remaining player. Share that fact too.
-4. **Make the accusation.** After the third act, open voting and select a suspect. The last ballot unlocks the answer, all three traces, the motive, and the vote totals. In solo mode the other ballots are simulated.
+1. **Meet the guests.** Start a room or the solo demo. Read your private role, secret and mission. The spotlight guest improvises an answer on the call. The host can set a shared countdown. Enable sound for narration and chimes.
+2. **Compare evidence.** Share your observation. Two guests hold records that unlock a deduction together. For example, compare the medical report with a camera repair note to learn which timestamp proves an alibi. Interview staff for hints, answer the question and cross off suspects privately.
+3. **Lose a guest in Act II.** Choose **Simulate a dropout** in the demo or **Guests → Cover seat** in multiplayer. The character stays on the ballot. Another player receives a substitute record privately. Share that fact and ask the understudy about public evidence.
+4. **Make the accusation.** Solve all three acts, nominate friends for awards and cast your vote. After the last ballot, remove a document in the evidence replay to see which suspects become possible again. In solo mode the other ballots are simulated.
+5. **Celebrate together.** Add a New Year’s resolution to the board and save a group postcard after the reveal. The countdown helps pace the party and never forces a vote.
 
 A refresh or dropped connection preserves the seat in the same tab. A player can take over hosting from **Guests** after the host has been absent for 75 seconds. Use **Cover seat** only when a person is actually leaving. Already shared facts stay public.
 
 ## Why the case is solvable
 
-The engine chooses a culprit and a profile of three items. It deliberately includes one near match for each item, then fills the rest of the guest list with distinct profiles. No items change hands. The culprit’s profile determines the scene traces. Each private statement is generated from a specific entry in the guest ledger.
+The engine chooses the culprit first. It generates a consistent timeline, mask rack and locked passage. Guests have a camera sighting, a mask and a key. Each statement comes from that ledger. [The paired documents](backend/server/evidence.py) establish the correct camera time, reverse a mirrored view of the mask rack and identify the key stamp for the exit.
 
-The solver receives the suspect count and observations, with no access to the answer. It enumerates every guest and rejects anyone whose allowed items conflict with a trace. The verifier requires exactly the chosen culprit to survive and at least two candidates to survive any two traces. It also checks the observations against the ledger. The engine rejects inconsistent cases before dealing.
+The solver evaluates the evidence without access to the culprit’s identity. A photo outside the ballroom at the instant of the attack clears a guest. The killer must also match the mask and key. Verification requires exactly the chosen culprit to survive all three tests and at least two candidates to survive any two. The engine rejects inconsistent cases before dealing.
 
 If someone leaves, an unshared exact statement is retired. Suppose the killer wore a Fox mask and a missing guest’s card identified a suspect’s Owl mask. The replacement record says **Owl or Stag**. The original observation stays private, and Fox is still impossible for that suspect. For a matching suspect the replacement includes Fox. The solver runs again on every replacement. It never removes the absent character or rerolls the case.
 
@@ -40,12 +41,13 @@ If someone leaves, an unshared exact statement is retired. Suppose the killer wo
 | Component | Job |
 | --- | --- |
 | [Step Functions Express](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-statemachines.html) | Runs the four preparation steps synchronously. Only a draft identifier and party size pass between tasks. |
-| [Strands Agents](https://strandsagents.com/latest/documentation/docs/user-guide/concepts/model-providers/amazon-bedrock/) and [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-micro.html) | Nova Micro chooses a sequence of traces, spotlight guests and roleplay questions. Only validated choices are accepted. The agent receives occupations and allowed choices. It never sees player names, private cards or the answer. |
+| [Strands Agents](https://strandsagents.com/latest/documentation/docs/user-guide/concepts/model-providers/amazon-bedrock/) and [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-micro.html) | Nova Micro plans the order, spotlight guests and questions. A separate witness agent can consult shared evidence for the selected act. The server only renders validated lines. Neither agent is given the hidden solution. |
+| [Amazon Polly](https://docs.aws.amazon.com/polly/latest/dg/API_SynthesizeSpeech.html) | Synthesizes a fixed set of narration clips. The browser can use its own voice when Polly is unavailable. |
 | Lambda | Runs the workflow steps, handles room commands and serves the bundled site through an HTTP API. The game and writer use separate roles. |
 | [API Gateway WebSockets](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html) | Sends a filtered view to each connection. The room code admits guests only before play. Each seat has a separate random reconnect token. |
 | DynamoDB | Stores draft cases for ten minutes and rooms for six hours. Conditional writes prevent simultaneous moves from silently overwriting each other. Application checks enforce expiry even before TTL cleanup. |
 
-The game displays **House script** when running without AWS or when the model response fails validation. **Bedrock · Strands** indicates an accepted model plan. Case facts are always produced by the same Python engine.
+The game displays **House script** when running without AWS or when the model response fails validation. **Bedrock · Strands** indicates an accepted model plan. Case facts are always produced by the same Python engine. Interviews are private to the asking player and limited to 24 questions per player per case. On AWS the question goes to Bedrock, so leave personal details out.
 
 ## Deploy a short-lived demo
 
@@ -59,7 +61,7 @@ sam deploy --guided --stack-name whodunit-night --region us-east-1 --capabilitie
 
 Open the **GameUrl** stack output. The browser fetches the WebSocket address from `/config.js`. Run the solo demo, check for **Bedrock · Strands**, and inspect **PrepareCase** in Step Functions. The workflow logs errors without including payloads. If the house script appears, check the Writer logs and the inference profile permissions. Remove the demo with `sam delete --stack-name whodunit-night --region us-east-1`.
 
-To use a configured AWS identity for local narration alone, install `backend/requirements.txt`, set `$env:USE_BEDROCK = "1"` and `$env:AWS_REGION = "us-east-1"`, then launch the server. This makes real model requests. Leave the variable unset for a fully local run.
+To try the cloud director and interviews locally with a configured AWS identity, install `backend/requirements.txt`, set `$env:USE_BEDROCK = "1"` and `$env:AWS_REGION = "us-east-1"`, then launch the server. Set `$env:USE_POLLY = "1"` for cloud narration. These options make billable requests. Leave both flags unset for a fully local run.
 
 ## Verify
 
@@ -71,4 +73,4 @@ To use a configured AWS identity for local narration alone, install `backend/req
 
 The browser test uses installed Chrome. The suite covers 800 generated cases, all 6,000 single-seat departures in those cases, multiple departures, a departing culprit, forged moves, private views, reconnects, votes, and invalid director output. It exercises the actual Strands SDK and Lambda code with stubbed AWS requests. The separate Chrome test creates ten isolated sessions and solves from the public board. These are local checks. A live deployment and a real Bedrock invocation are still unverified.
 
-The hotel illustration was generated for this project. Local font licenses are included for [DM Sans](web/DM-Sans-LICENSE.txt) and [Playfair Display](web/Playfair-LICENSE.txt).
+The hotel and camera illustrations were generated for this project. Local font licenses are included for [DM Sans](web/DM-Sans-LICENSE.txt) and [Playfair Display](web/Playfair-LICENSE.txt).

@@ -1,6 +1,7 @@
 """Play through ten independent browser sessions. Run python -m tests.browser_game."""
 
 import os
+import re
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
@@ -16,13 +17,35 @@ def no_overflow(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def link_records(page):
+    """Answer using the two visible records only, just as a player would."""
+    page.wait_for_selector(".choices")
+    first, second = page.locator(".pair article p").all_text_contents()
+    choices = page.locator(".choices button").all_text_contents()
+    if "Fox" in choices:
+        patterns = re.findall("Fox|Owl|Stag", second)
+        left = "left" in first
+        if "right to left" in second:
+            patterns.reverse()
+        answer = patterns[-1 if left else 0]
+    elif "Sun" in choices:
+        door = re.search("Library|Atrium|Gallery", first).group()
+        answer = re.search(door + " = (Sun|Moon|Star)", second).group(1)
+    else:
+        mins = re.search(r"(\d+) minutes slow", second)
+        answer = "23:" + (str(60 - int(mins.group(1))) if mins else re.search(r"11:(\d+)",second).group(1))
+    page.locator(f'[data-action="deduce"][data-value="{answer}"]').click()
+    page.wait_for_selector(".matched")
+
+
 def deduce(page):
     rows = page.locator("tbody tr").all()
     target = rows[0].locator("td").all_text_contents()[1:]
     matches = []
     for i, row in enumerate(rows[1:]):
         values = row.locator("td").all_text_contents()[1:]
-        if all(v in options.split(" / ") for v, options in zip(target, values)):
+        if all((any(not photo.endswith(v[2:]) for photo in options.split(" / ")) if v.startswith("≠ ")
+                else v in options.split(" / ")) for v, options in zip(target, values)):
             matches.append(i)
     assert len(matches) == 1
     return matches[0]
@@ -54,9 +77,23 @@ def play(browser, origin):
 
     host = pages[0]
     expect(host.locator(".list li")).to_have_count(10)
+    click(host, "clock")
+    click(host, "practice")
+    expect(pages[1].locator(".clock-bar")).to_be_visible()
     click(host, "start")
     roles = [p.locator(".dossier h3").inner_text() for p in pages]
     assert len(set(roles)) == 10
+    click(host, "secret")
+    click(host, "mission")
+    expect(host.locator('[data-action="mission"]')).to_contain_text("completed")
+    click(host, "intro")
+    click(host, "introduce")
+    expect(host.locator("#modal")).not_to_be_visible()
+    click(host, "interview")
+    host.fill('[name="question"]', 'Can I have a hint?')
+    host.click('#interview-form button')
+    expect(host.locator(".thread")).to_contain_text("House script")
+    click(host, "close")
     pages[2].reload()
     expect(pages[2].locator(".dossier h3")).to_have_text(roles[2])
     for act in range(3):
@@ -67,13 +104,19 @@ def play(browser, origin):
             expect(pages.pop(5).locator(".hero")).to_be_visible()
             for page in pages:
                 expect(page.locator(".notice")).to_be_visible()
+            click(host, "understudy")
+            expect(host.locator(".witness-sub")).to_contain_text("Understudy")
+            click(host, "close")
         for page in pages:
             page.wait_for_selector(".clue")
             no_overflow(page)
             share_all(page)
+        link_records(host)
         click(host, "next")
     host.wait_for_selector(".voting")
     answer = deduce(host)
+    host.locator(".honours summary").click()
+    host.select_option('[data-award="0"]', '1')
     for page in pages:
         page.wait_for_selector(".voting")
         no_overflow(page)
@@ -82,6 +125,19 @@ def play(browser, origin):
     for page in pages:
         expect(page.locator(".result")).to_contain_text("9 of 9")
         no_overflow(page)
+    expect(host.locator(".trophies")).to_contain_text("Master of Deception")
+    host.locator(".link-test summary").first.click()
+    host.locator("[data-proof='0L0']").uncheck()
+    assert not host.locator(".survivors").inner_text().startswith("1 possible")
+    click(host,"all-clues")
+    expect(host.locator(".survivors")).to_contain_text("1 possible")
+    click(host, "wish")
+    host.fill('[name="wish"]', "Another mystery!")
+    host.click('#wish-form button')
+    expect(pages[1].locator(".wishes")).to_contain_text("Another mystery!")
+    with host.expect_download() as dl:
+        click(host, "postcard")
+    assert dl.value.path().stat().st_size > 50000
     click(host, "exit")
     click(host, "demo")
     click(host, "simulate")
@@ -90,6 +146,7 @@ def play(browser, origin):
     for _ in range(3):
         host.wait_for_selector(".clue")
         share_all(host)
+        link_records(host)
         click(host, "next")
     host.wait_for_selector(".voting")
     host.locator('[data-action="select"]').nth(deduce(host)).click()

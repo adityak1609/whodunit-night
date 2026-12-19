@@ -1,0 +1,139 @@
+/* Live investigation, evidence replay and New Year's keepsake. */
+#fireworks {position:fixed;inset:0;z-index:5;pointer-events:none}
+#caption {position:fixed;z-index:4;bottom:18px;left:50%;width:min(92vw,620px);transform:translateX(-50%);text-align:center;padding:12px 20px;border-radius:12px;background:#020917ed;color:#fff4d9;pointer-events:none}
+body.blackout .landscape {animation:outage 1.35s ease-out}
+@keyframes outage {0%,30%,55%{opacity:1}22%,43%{opacity:0}}
+.clock-bar {display:flex;align-items:center;justify-content:center;font-size:14px;gap:12px;flex-wrap:wrap;color:#d5e2e9;padding:10px;background:#102539;border:1px solid #f4cb8145;border-radius:12px;margin:0 0 16px}
+.clock-bar strong,.clock-bar svg {color:var(--gold);font-variant-numeric:tabular-nums}
+.clock-button {margin-top:18px}
+.game .case-grid {grid-template-columns:minmax(0,1.53fr) minmax(330px,1fr);grid-template-rows:auto auto auto;gap:20px}
+.game .dossier {position:static;grid-area:1/2/3/3}
+.game .board {grid-column:1/-1}
+.story,.deduction {grid-column:1;min-width:0}
+.story {background:linear-gradient(105deg,#0d2136 19%,#10263bd9 70%,#091b2fb0),url(/frostfall.png) 70% 60%/cover}
+.story h2 {font-size:clamp(33px,3vw,46px)}
+.story blockquote {margin:18px 0}
+.story-actions,.tabs,.suggestions,.choices {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.story-actions {margin-top:18px;gap:18px}
+.story-actions .btn {font-size:15px;min-height:42px;padding:10px 15px}
+.enclosure {position:relative;border:1px dashed #af895b;background:#fff9e7a1;border-radius:6px;padding:12px 14px;margin:0 0 15px;color:#3e3627;font-size:15px}
+.enclosure strong {display:block;letter-spacing:.04em;font-size:13px;text-transform:uppercase;color:#824921;margin-bottom:3px}
+.photograph,.slip {margin:12px 0 18px;background:#fff9ea;padding:8px;box-shadow:0 2px 7px #462e1833}
+.camera {aspect-ratio:2.07;position:relative;background:url(/cameras.png) center 1%/100% auto}
+.camera.garden {background-position:center 99%}
+.camera span {position:absolute;left:10px;bottom:9px;font:600 14px monospace;color:white;background:#101724da;padding:5px 8px;letter-spacing:.07em}
+.photograph figcaption {font:italic 550 16px var(--serif);padding:7px 3px 3px;text-align:center}
+.slip {padding:13px 16px 18px;background:repeating-linear-gradient(transparent 0 32px,#c6bda6 32px 33px),#fff9ec}
+.slip b {font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:#755c40}
+.slip div {display:flex;align-items:baseline;justify-content:space-between;font-size:14px;line-height:33px}
+.slip strong {font:italic 600 18px var(--serif)}
+.slip.mask {background:#fff9ec;border-block:3px dotted #b59c74}
+.slip.mask div {border-bottom:1px dashed #ac8966}
+.dossier .link {white-space:normal;text-align:left}
+.dossier button:focus-visible {outline-color:#704211}
+.dossier .clue .icon {width:21px;height:21px}
+.dossier .clue p {font-size:17px}
+.shared {color:#155548}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.pair article {padding:16px;background:#f7eacc;border-radius:8px;box-shadow:0 3px 12px #0002;line-height:1.4}
+.pair article strong {font-weight:700;color:#8a5425;font-size:14px}
+.pair article p {margin:5px 0 0;font-size:15px;color:#12253b}
+.pair .missing {background:#04132375;color:#bdcad7;display:flex;align-items:center;min-height:93px;gap:12px;border:1px dashed #91a4bd5e;box-shadow:none;font-size:14px}
+.choices {margin:13px 0}
+.choices .btn {flex:1;padding:9px 12px;min-height:44px}
+.matched {display:flex;align-items:center;gap:12px;color:#b4f3dc}
+.control>div {min-width:0;overflow-wrap:anywhere}
+.board .board-tip {color:var(--gold);margin-top:-8px}
+.board td {font-variant-numeric:tabular-nums}
+.board table {width:100%;table-layout:fixed}
+.board th:first-child {width:27%}
+.board td,.person {overflow-wrap:anywhere;max-width:100%}
+.link-test,details.honours {text-align:left}
+summary {cursor:pointer;color:var(--gold);font-weight:620;line-height:1.6}
+summary small {display:inline;font-weight:400;margin-left:5px}
+details.honours {padding:16px 22px;margin-bottom:14px}
+details.honours label {margin:14px 0 4px}
+select {font:inherit;font-size:16px;color:#f9ead5;padding:10px;border:1px solid #8299b080;border-radius:8px;background:#09192a;width:100%}
+.game .result {max-width:860px}
+.result .panel {margin-bottom:16px}
+.replay,.trophies,.wishes {text-align:left}
+.link-test {border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.link-test summary span {display:inline-flex;align-items:center;gap:9px}
+.link-test summary strong {float:right;color:var(--cream);font-variant-numeric:tabular-nums}
+.link-test p,.replay>p,.wishes p {font-size:15px}
+.switches {margin:14px 0 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.switches label {display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;color:#f5e6c7;cursor:pointer;background:#112840;border-radius:8px;padding:10px}
+.switches input {width:18px;min-height:18px;flex:none;accent-color:var(--gold);margin:0}
+.switches label:has(input:not(:checked)) {text-decoration:line-through;color:#98aabc}
+.survivors {padding:16px;background:#1b393b;color:#bcffe4;border-radius:9px;margin-top:18px}
+.result .survivors p {margin-top:5px}
+.trophies h3,.wishes h3 {margin:8px 0 18px}
+.trophies>div:not(.kicker),.wishes article {border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+.trophies>div:not(.kicker) {display:flex;justify-content:space-between;gap:20px}
+.trophies span {text-align:right}
+.trophies strong,.wishes strong {color:var(--gold)}
+.wishes p {margin-bottom:15px}
+.portrait {margin:20px auto}
+#postcard {width:100%;height:auto;border-radius:10px;display:block}
+.wishes .btn {width:100%}
+.wishes .link {margin-top:8px}
+#modal:has(#interview-form) {width:min(92vw,540px)}
+.witness-sub {color:#c1d3df;margin-bottom:12px}
+.tabs button,.suggestions button {color:#f3d8a9;background:#10283d;padding:7px 12px;border:1px solid #e7c08c66;border-radius:9px;font-size:14px}
+.tabs button.active {color:#0b1b2d;background:var(--gold)}
+.thread {background:#04111fb3;padding:14px;border-radius:10px;overflow-y:auto;max-height:31svh;margin:15px 0;scrollbar-width:thin}
+.thread p {width:fit-content;padding:11px 14px;margin-bottom:9px;max-width:94%;font-size:15px;overflow-wrap:anywhere;background:#153149;border-radius:0 12px 12px 12px}
+.thread p.asked {margin-left:auto;background:#efdbb2;color:#102239;border-radius:12px 0 12px 12px}
+.thread p+p {margin-top:8px}
+.thread small {font-size:12px;margin-top:5px;color:var(--gold)}
+.suggestions {gap:7px}
+.suggestions button {text-align:left;font-size:13px}
+#interview-form {grid-template-columns:minmax(0,1fr) auto;margin:12px 0;gap:10px}
+#interview-form button {margin:0;padding:12px 15px}
+#interview-form+small {font-size:12px}
+#interview-form input {min-width:0}
+#clock-form input {box-sizing:border-box;min-width:0}
+#clock-form {margin-bottom:14px}
+@media(max-width:920px) {
+  .game .case-grid {grid-template-columns:minmax(0,1.28fr) minmax(300px,1fr)}
+  .pair {grid-template-columns:1fr}
+  .pair .missing {min-height:56px}
+  .pair article {padding:12px}
+  .notice {flex-wrap:wrap}
+  .notice>div {flex:1 1 210px}
+}
+@media(max-width:760px) {
+  .game .case-grid {gap:14px}
+  .story-actions {margin-top:12px;justify-content:space-between}
+  .story-actions .btn {font-size:14px}
+  .deduction .row small {white-space:nowrap}
+  .deduction h3 {font-size:23px}
+  .pair {gap:8px;margin:13px 0}
+  .pair article p {font-size:14px}
+  .choices .btn {font-size:14px;padding:10px 6px}
+  .game .stage {gap:4px 10px}
+  .clock-bar {font-size:12px;gap:6px}
+  .list .status {white-space:normal}
+  .switches {grid-template-columns:1fr}
+  .link-test summary {font-size:14px}
+  .link-test summary span {gap:4px}
+  .result .panel {padding:19px}
+  .result .board {padding:15px 9px}
+  .replay h3 {font-size:22px}
+  .result .traces {font-size:19px;gap:26px}
+  .result .traces small {font-size:10px}
+  .result .trophies>div:not(.kicker) {font-size:14px;gap:8px}
+  .thread {padding:9px;max-height:27svh}
+  .thread p {font-size:14px}
+  #modal:has(#interview-form) {padding:24px 17px}
+}
+@media(max-width:380px) {
+  .story-actions {gap:9px}
+  .link-test summary .icon {display:none}
+  .replay .row {flex-wrap:wrap}
+  .deduction .row {gap:6px}
+  .story-actions .btn {padding:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  body.blackout .landscape {animation:none}
+}

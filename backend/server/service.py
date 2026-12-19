@@ -7,6 +7,7 @@ import time
 from . import game
 from .director import local_case
 from .game import GameError, require
+from .witness import interview
 
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -72,12 +73,20 @@ def _handle(store, connection, raw, make_case):
     else:
         raise GameError("The table is busy. Try again.")
 
+    if action == "ask":
+        # Reserve one interview before inference. A retry of a conditional
+        # write must never duplicate the external model call.
+        reply = interview(game.view(room, me), msg["index"], msg.get("standin"),
+                          game.clean(msg["question"], 180))
+        return {connection: {"ack": action, "code": code, "reply": reply,
+                             "remaining": 24 - room["players"][me]["interviews"]}}
+
     outbox = {}
     for i in game.humans(room):
         cid = room["players"][i]["connection"]
         if action == "ping" and cid != connection:
             continue
-        outbox[cid] = {"state": game.view(room, i)}
+        outbox[cid] = {"state": game.view(room, i), "now": int(time.time() * 1000)}
     if action != "ping":
         for old in set(former) - set(outbox):
             outbox[old] = {"closed": True, "code": code}
